@@ -81,3 +81,5 @@ overrides:
   # typedoc calls Minimatch#matchOne, which minimatch 11 removed, and no typedoc
   # release supports 11 yet. typedoc only matches globs from our own config.
   "typedoc>minimatch": "10.2.6"
+  # @figma/code-connect 1.x pins zod 3.25.58 (GHSA-mrhx-c7xc-m3w5); 2.x depends on zod 4.6.7.
+  "@figma/code-connect@<2": "^2.1.1"
