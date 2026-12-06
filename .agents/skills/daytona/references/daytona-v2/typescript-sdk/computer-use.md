@@ -6,7 +6,7 @@ Computer use is the control of a graphical desktop in a sandbox by an AI agent o
 
 Daytona ships the desktop with the sandbox runtime, so it works on any Linux image. The desktop is a virtual display that exists from a start to a stop. Application windows live in it and do not survive a restart, and a sandbox reboot resets the desktop to not started.
 
-Use Computer Use to build agents that operate desktop applications, or to test the interface of a GUI application. The same API drives Windows and macOS sandboxes. Computer Use is the programmatic API for AI agents, and [VNC](./vnc-access.md) is the visual interface where a person watches or takes over the same desktop while an agent works.
+Use Computer Use to build agents that operate desktop applications, or to test the interface of a GUI application. The same operations drive Windows and macOS sandboxes. Computer Use is the programmatic route for AI agents, and [VNC](./vnc-access.md) is the visual interface where a person watches or takes over the same desktop while an agent works.
 
 ## Contents
 
@@ -34,7 +34,7 @@ Computer Use is used when a task needs a graphical desktop instead of an API or 
 
 - **Computer-use agents.** An agent reads screenshots and the accessibility tree, then moves the mouse and types to operate desktop applications. The desktop stack ships with the sandbox runtime, so it works on any Linux sandbox image. All Computer Use calls go through the toolbox API and require an API key with the sandbox write permission or a sandbox access token with the desktop or toolbox operation.
 
-- **Desktop application tests.** GUI tests click, type, and take screenshots to check the state of an application. Full-screen and region screenshots return a PNG image as a base64 string. The virtual display runs at 1280x720 unless start sets another resolution.
+- **Desktop application tests.** GUI tests click, type, and take screenshots to check the state of an application. Full-screen and region screenshots return a PNG image. The virtual display runs at 1280x720 unless start sets another resolution.
 
 - **Browser automation.** A browser on the sandbox desktop is driven through mouse and keyboard input, for sites that have no API. Typing sends any text, including symbols and non-ASCII characters. A delay between characters slows typing for applications that drop fast input.
 
@@ -49,6 +49,11 @@ Start Computer Use to bring up a desktop that a program can see and control. A d
 The desktop of a sandbox is a group of processes that an add-on inside the sandbox starts and supervises. A start also brings up a VNC server on the display of the desktop, so that a person can watch the desktop while a program controls it.
 
 Start Computer Use before any input, accessibility, screenshot, display, or recording start call. A start launches D-Bus, Xvfb, the window manager, and x11vnc, and marks the desktop failed if the X server or the VNC server does not accept connections within 5 s. A start returns the status of each process, and one made during another start or a restart waits for that to finish. A start on a failed desktop returns an error, so call [restart](#restart-computer-use) to recover it.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the running Linux sandbox
+3. Open the **Desktop** tab
+4. Click **Start Desktop**
 
 ```typescript
 import { Daytona } from '@daytona/sdk';
@@ -65,7 +70,7 @@ for (const [name, process] of Object.entries(result.status)) {
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution of the last start, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080<br />**Example:** `{ width: 1920, height: 1080 }` |
+| `resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080<br />**Example:** `{ width: 1920, height: 1080 }` |
 
 ## Stop Computer Use
 
@@ -94,6 +99,11 @@ A restart of a sandbox desktop is valid from every state and is the only way out
 
 Restart Computer Use when [get status](#get-status) reports a failed desktop. Concurrent restart calls join the same in-flight restart and receive the same result.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the running Linux sandbox
+3. Open the **Desktop** tab
+4. Click **Restart Desktop**
+
 ```typescript
 import { Daytona } from '@daytona/sdk';
 
@@ -107,7 +117,7 @@ console.log(result.message, result.desktop); // computer use restarted ready
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the current resolution<br />**Value:** 1024x768, 1280x720, or 1920x1080<br />**Example:** `{ width: 1920, height: 1080 }` |
+| `resolution` | Sets the desktop resolution of a Linux sandbox in pixels.<br />**Default:** the resolution last selected by a start or restart, or 1280x720<br />**Value:** 1024x768, 1280x720, or 1920x1080<br />**Example:** `{ width: 1920, height: 1080 }` |
 
 ## Get status
 
@@ -115,7 +125,7 @@ Get the status of the desktop to learn whether it accepts actions. A desktop mov
 
 The status of a sandbox desktop reports its state and, for a failed desktop, the cause. The failure evidence lasts for one boot, and a sandbox reboot resets the desktop to not started.
 
-Get the status before the first action, while a start is in progress, and after an error. The status field is active only while the desktop field is ready, and the cause object is present only when the desktop is failed. The SDKs map an unrecognized state or cause code to unknown and keep its raw value in a separate field, as the last table lists.
+Get the status before the first action, while a start is in progress, and after an error. The status field is active only while the desktop field is ready, and the cause object is present only when the desktop is failed.
 
 | **`desktop`**     | **`status`** | **Meaning**                                                                                               |
 | ----------------- | ------------ | --------------------------------------------------------------------------------------------------------- |
@@ -135,11 +145,11 @@ Get the status before the first action, while a start is in progress, and after 
 | **`session_ended`**           | Windows and macOS only. The interactive desktop session ended or left the console.            |
 | **`session_replaced`**        | Windows only. Another interactive desktop session replaced the one the desktop was bound to.  |
 
-| **Python**       | **TypeScript**  | **Description**                      |
-| ---------------- | --------------- | ------------------------------------ |
-| `raw_status`     | `rawStatus`     | The status value the API returned.   |
-| `raw_desktop`    | `rawDesktop`    | The desktop value the API returned.  |
-| `cause.raw_code` | `cause.rawCode` | The cause code the API returned.     |
+| **Python**       | **TypeScript**  | **Go**          | **Description**                      |
+| ---------------- | --------------- | --------------- | ------------------------------------ |
+| `raw_status`     | `rawStatus`     | `RawStatus`     | The status value the API returned.   |
+| `raw_desktop`    | `rawDesktop`    | `RawDesktop`    | The desktop value the API returned.  |
+| `cause.raw_code` | `cause.rawCode` | `Cause.RawCode` | The cause code the API returned.     |
 
 ```typescript
 import { Daytona } from '@daytona/sdk';
@@ -177,10 +187,6 @@ console.log(xvfbStatus.processName, xvfbStatus.running);
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `xvfb`, `wm`, or `x11vnc`<br />**Example:** `'xvfb'` |
 
-> **Notes:**
->
-> - **Prerequisites:** A desktop must exist.
-
 ## Get all process statuses
 
 Get all process statuses to see the state of the whole desktop at once. One view of every process shows which part of a desktop stopped or failed.
@@ -197,7 +203,7 @@ Get all process statuses after an error or a [process restart](#restart-process)
 | **`Failed`**           | Whether the supervisor gave up on the process: `xvfb` after it exits, the other processes after their automatic restarts run out. A process restart or a desktop restart clears it. |
 | **`AutoRestart`**      | Whether the supervisor restarts the process automatically.          |
 | **`RestartAttempts`**  | Exits in a row within 30 s of starting. It reaches `6` when the supervisor marks the process failed. Resets after a run of 30 s or longer, a process restart, or a desktop start. |
-| **`RestartBackoffMs`** | Current restart backoff in milliseconds. The SDKs return it in seconds, as `restart_backoff` in Python and `restartBackoffSeconds` in TypeScript. |
+| **`RestartBackoffMs`** | Current restart backoff in milliseconds. The SDKs return it as `restart_backoff` in seconds in Python, `restartBackoffSeconds` in seconds in TypeScript, and `RestartBackoff`, a `time.Duration`, in Go. |
 | **`Priority`**         | Relative startup priority within the desktop stack.                 |
 
 ```typescript
@@ -236,10 +242,6 @@ console.log(result.message, result.processName);
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `wm`, or `x11vnc`<br />**Example:** `'wm'` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ## Get process logs
 
 Get process logs to read what a desktop process wrote while it ran. A log records the output of a program, and it can show the cause of a failure that a status does not.
@@ -263,10 +265,6 @@ console.log('x11vnc logs:', logs.logs);
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `xvfb`, `wm`, or `x11vnc`<br />**Example:** `'x11vnc'` |
 
-> **Notes:**
->
-> - **Prerequisites:** A desktop must exist.
-
 ## Get process errors
 
 Get process errors to read only the error output of a desktop process. Programs write errors to a stream separate from their normal output, so the errors of a program can be read on their own.
@@ -289,10 +287,6 @@ console.log('x11vnc errors:', errors.errors);
 | **Parameter** | **Description** |
 | --- | --- |
 | `name` | Sets the desktop process.<br />**Required**<br />**Value:** `dbus`, `xvfb`, `wm`, or `x11vnc`<br />**Example:** `'x11vnc'` |
-
-> **Notes:**
->
-> - **Prerequisites:** A desktop must exist.
 
 ## Mouse operations
 
@@ -327,10 +321,6 @@ await sandbox.computerUse.mouse.click({ x: 100, y: 200 });
 | `button` | Sets the mouse button.<br />**Default:** `left`<br />**Value:** `left`, `right`, or `middle`<br />**Example:** `'right'` |
 | `double` | Makes the click a double click.<br />**Default:** `false` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Move
 
 Move the pointer to place it over a point on the screen without pressing a button. Applications react to a pointer that rests over an element, for example by showing a tooltip.
@@ -354,10 +344,6 @@ console.log(`Mouse moved to: ${result.x}, ${result.y}`);
 | --- | --- |
 | `x` | Sets the horizontal coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767`<br />**Example:** `100` |
 | `y` | Sets the vertical coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767`<br />**Example:** `200` |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ### Drag
 
@@ -392,10 +378,6 @@ console.log(`Drag ended at ${result.x}, ${result.y}`);
 | `endY` | Sets the vertical end coordinate in screen pixels.<br />**Required**<br />**Minimum:** `-32768`<br />**Maximum:** `32767`<br />**Example:** `150` |
 | `button` | Sets the mouse button to hold.<br />**Default:** `left`<br />**Value:** `left`, `right`, or `middle`<br />**Example:** `'right'` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Scroll
 
 Scroll to turn the mouse wheel over a point on the screen. The application under the pointer decides how far one turn of the wheel moves its content.
@@ -422,10 +404,6 @@ console.log(result.success);
 | `direction` | Sets the scroll direction.<br />**Required**<br />**Value:** `up` or `down`<br />**Example:** `'down'` |
 | `amount` | Sets the number of wheel ticks.<br />**Default:** `1`<br />**Minimum:** `0`<br />**Maximum:** `100` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Get position
 
 Get the position of the pointer to learn where it is on the screen. A program that shares the desktop with a person cannot assume that the pointer is where the program left it.
@@ -444,10 +422,6 @@ await sandbox.computerUse.start();
 const position = await sandbox.computerUse.mouse.position();
 console.log(`Mouse is at: ${position.x}, ${position.y}`);
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ## Keyboard operations
 
@@ -480,11 +454,6 @@ await sandbox.computerUse.keyboard.type({ text: 'Hello, World!' });
 | `text` | Sets the text to type.<br />**Required**<br />**Maximum:** 4096 Unicode code points<br />**Example:** `'Hello, World!'` |
 | `delaySeconds` | Sets the pause between characters in seconds.<br />**Default:** `0`<br />**Minimum:** `0`<br />**Maximum:** `1` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-> - **Limits:** The number of characters multiplied by the delay must not exceed 25 seconds.
-
 ### Press
 
 Press a key to send one key stroke, with or without modifier keys held down. A modifier key, such as Ctrl or Shift, changes what another key does while it is held.
@@ -508,10 +477,6 @@ await sandbox.computerUse.keyboard.key({ key: 'enter' });
 | `key` | Sets the key to press.<br />**Required**<br />**Format:** a [supported key](#supported-keys) name<br />**Example:** `'enter'` |
 | `modifiers` | Sets the modifier keys to hold during the press, in order.<br />**Value:** `ctrl`, `alt`, `shift`, or `cmd`<br />**Example:** `['ctrl', 'shift']` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Press a hotkey
 
 Press a hotkey to send a combination of keys as one command. A hotkey, such as Ctrl+C, is a chord of modifier keys and one key, pressed together.
@@ -534,17 +499,13 @@ await sandbox.computerUse.keyboard.hotkey({ keys: 'ctrl+c' });
 | --- | --- |
 | `keys` | Sets the key combination to press.<br />**Required**<br />**Format:** [supported key](#supported-keys) names joined by plus signs, with the key last<br />**Example:** `'ctrl+c'` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Supported keys
 
 Key names are the words that identify keys in keyboard input, such as enter for the Enter key. A key name stands for a physical key, while a single character stands for the key that produces it.
 
 Key names in a sandbox are case-insensitive, and several keys have aliases. A single character keeps its case, so an uppercase A presses Shift and lowercase a.
 
-Use these names for the key and modifiers parameters of a [press](#press), and for each part of the keys parameter of a [hotkey](#press-a-hotkey). The modifiers type in the SDKs lists ctrl, alt, shift, and cmd. The API accepts those four, their aliases, and any other supported key name as a modifier.
+Use these names for the key of a [press](#press) and for each key of a [hotkey](#press-a-hotkey). Modifiers accept a smaller set of names in some tabs, as the Request table of each tab lists. For a character outside the keymap of the display, use [type](#type) instead.
 
 | **Category**  | **Keys**                                                                                                      |
 | ------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -587,7 +548,7 @@ Get the tree to read the accessibility structure of an interface in one call. Th
 
 The tree in a sandbox starts at the root that its scope selects, which is one application or all of them, and holds the nodes within the traversal bounds.
 
-Read the tree to explore an unfamiliar application, and [find nodes](#find-nodes) when the role or the name of the element is known. The SDKs return at most 256 levels below the root. The API returns the whole subtree within the traversal budget when the maximum depth is omitted or is set to -1.
+Read the tree to explore an unfamiliar application, and [find nodes](#find-nodes) when the role or the name of the element is known. A large tree can reach the traversal bounds, and the response then marks it truncated.
 
 ```typescript
 import { Daytona } from '@daytona/sdk';
@@ -604,11 +565,7 @@ console.log(tree.root.role, tree.root.name, tree.truncated);
 | --- | --- |
 | `scope` | Sets the root of the search.<br />**Required**<br />**Value:** `focused`, `pid`, or `all`<br />**Example:** `'focused'` |
 | `maxDepth` | Limits the depth below the root.<br />**Default:** `256`<br />**Minimum:** `0`<br />**Maximum:** `256`<br />**Value:** `0` for the root only |
-| `pid` | Selects the application by the ID of its process. |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
+| `pid` | Selects the application by the ID of its process.<br />**Rules:** only with the scope `pid` |
 
 ### Find nodes
 
@@ -643,13 +600,9 @@ for (const node of buttons.matches) {
 | `limit` | Caps the number of matches.<br />**Default:** `50`<br />**Value:** `0` or less for the default<br />**Example:** `10` |
 | `name` | Matches the accessible name.<br />**Example:** `'Submit'` |
 | `nameMatch` | Sets how name is compared.<br />**Default:** `exact`<br />**Value:** `exact`, `substring`, or `regex`, with `regex` taking a valid regular expression in name<br />**Example:** `'substring'` |
-| `pid` | Selects the application by the ID of its process. |
+| `pid` | Selects the application by the ID of its process.<br />**Rules:** only with the scope `pid` |
 | `role` | Matches the node role exactly.<br />**Example:** `'button'` |
 | `states` | Requires every listed state on the node.<br />**Format:** a list of state names<br />**Value:** the [node states](#find-nodes)<br />**Example:** `['enabled', 'focusable']` |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ### Focus node
 
@@ -673,10 +626,6 @@ await sandbox.computerUse.a11y.focus({ id: node.id });
 | **Parameter** | **Description** |
 | --- | --- |
 | `id` | Sets the node to focus.<br />**Required**<br />**Format:** a node ID from [get tree](#get-tree) or [find nodes](#find-nodes) |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ### Invoke node
 
@@ -702,10 +651,6 @@ await sandbox.computerUse.a11y.invoke({ id: node.id });
 | `id` | Sets the node to invoke.<br />**Required**<br />**Format:** a node ID from [get tree](#get-tree) or [find nodes](#find-nodes) |
 | `action` | Sets the action to run.<br />**Default:** the node's click action, or its first action<br />**Format:** a name from the node's actions list<br />**Example:** `'click'` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Set node value
 
 Set the value of a node to write text into an editable element in one step. Editable elements, such as text fields and text areas, hold their content as text that a program can replace directly.
@@ -730,17 +675,13 @@ await sandbox.computerUse.a11y.setValue({ id: node.id, value: 'hello' });
 | `id` | Sets the node to write to.<br />**Required**<br />**Format:** a node ID from [get tree](#get-tree) or [find nodes](#find-nodes) |
 | `value` | Sets the text that replaces the content of the node.<br />**Required**<br />**Example:** `'hello'` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ## Screenshot operations
 
 Screenshot operations capture the pixels of a screen as an image. A program that controls a desktop reads screenshots to see the result of its last action and to find the next element.
 
 A screenshot in a sandbox captures the virtual screen, without the cursor.
 
-Use screenshot operations to check the state of an application after each action. Screenshots return the image as a base64 string, its encoded size in bytes, and the pointer coordinates when the cursor is requested. The SDKs take every variant through one screenshot method, where a region selects the region variant and a format, quality, or scale selects the compressed one. The show cursor parameter works with every variant and does not select the compressed one.
+Use screenshot operations to check the state of an application after each action. Screenshots return the image, its encoded size in bytes, and the pointer coordinates when the cursor is requested.
 
 ### Take full screen
 
@@ -762,10 +703,6 @@ const screenshot = await sandbox.computerUse.screen.screenshot();
 console.log(`Screenshot size: ${screenshot.sizeBytes} bytes`);
 await writeFile('screen.png', Buffer.from(screenshot.screenshot, 'base64'));
 ```
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ### Take region
 
@@ -792,10 +729,6 @@ console.log(`Captured region: ${screenshot.sizeBytes} bytes`);
 | --- | --- |
 | `region` | Sets the screen rectangle to capture.<br />**Format:** x, y, width, and height in pixels, with a width and height of at least `1`<br />**Example:** `{ x: 100, y: 100, width: 300, height: 200 }` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Take compressed
 
 Take a compressed screenshot to capture the screen as a smaller image. Lossy formats such as JPEG, and a lower scale, trade image detail for size.
@@ -821,10 +754,6 @@ console.log(`Compressed size: ${screenshot.sizeBytes} bytes`);
 | `quality` | Sets the JPEG quality.<br />**Default:** `85`<br />**Minimum:** `1`<br />**Maximum:** `100` |
 | `scale` | Resizes the captured image by a factor.<br />**Default:** `1.0`<br />**Minimum:** `0.1`<br />**Maximum:** `1.0` |
 | `showCursor` | Returns the pointer coordinates with the screenshot.<br />**Default:** `false` |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
 
 ### Take compressed region
 
@@ -855,28 +784,24 @@ console.log(`Compressed size: ${screenshot.sizeBytes} bytes`);
 | `quality` | Sets the JPEG quality.<br />**Default:** `85`<br />**Minimum:** `1`<br />**Maximum:** `100` |
 | `region` | Sets the screen rectangle to capture.<br />**Format:** x, y, width, and height in pixels, with a width and height of at least `1`<br />**Example:** `{ x: 0, y: 0, width: 800, height: 600 }` |
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ## Screen recording
 
 Screen recording is the capture of a desktop as a video over time. A recording shows a sequence of actions and their effects, which a single screenshot cannot show.
 
 A recording in a sandbox is an MP4 file that is captured at 10 frames per second and stored inside the sandbox. It runs until a stop or one of its caps ends it.
 
-Record desktop sessions to debug or document what an agent did. Up to 20 finished recordings are kept, including failed and interrupted ones, and when a stop or list call finds more, the oldest are deleted with their files. Video is encoded with MPEG-4 Part 2, not H.264, so some browsers cannot play it inline. The TypeScript SDK and the API use the camelCase field names, and the Python SDK uses the snake_case names of the same fields.
+Record desktop sessions to debug or document what an agent did. Up to 20 finished recordings are kept, including failed and interrupted ones, and when a stop or list call finds more, the oldest are deleted with their files. Video is encoded with MPEG-4 Part 2, not H.264, so some browsers cannot play it inline.
 
 | **Field**              | **Description**                                                                                           |
 | ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| `id`               | Recording ID, prefixed `rec_`. Used for stop, get, download, and delete.                                 |
-| `fileName`, `file_name` | `<label>-<id>.mp4`. Label characters other than letters, digits, and `-` are replaced with `_`. The label defaults to `recording`. |
-| `filePath`, `file_path` | Path of the file inside the sandbox.                                                                 |
-| `startTime`, `start_time` | Start time: an RFC 3339 string in TypeScript and the API, a `datetime` in Python.                 |
-| `endTime`, `end_time` | End time, in the same type as the start time. Absent until the recording is finalized.               |
-| `status`           | See the status table below.                                                                               |
-| `durationSeconds`, `duration_seconds` | Elapsed seconds while active, or the final duration.                                   |
-| `sizeBytes`, `size_bytes` | Current file size while active, or the final size.                                                 |
+| `id`, `ID` | Recording ID, prefixed `rec_`. Used for stop, get, download, and delete.                                 |
+| `fileName`, `file_name`, `FileName` | `<label>-<id>.mp4`. Label characters other than letters, digits, and `-` are replaced with `_`. The label defaults to `recording`. |
+| `filePath`, `file_path`, `FilePath` | Path of the file inside the sandbox.                                                                 |
+| `startTime`, `start_time`, `StartTime` | Start time: an RFC 3339 string in TypeScript and the API, a `datetime` in Python, a `time.Time` in Go.                 |
+| `endTime`, `end_time`, `EndTime` | End time, in the same type as the start time. Absent, or zero in Go, until the recording is finalized.               |
+| `status`, `Status` | See the status table below.                                                                               |
+| `durationSeconds`, `duration_seconds`, `Duration` | Elapsed seconds while active, or the final duration. Go returns a `*time.Duration`, nil until reported.                                   |
+| `sizeBytes`, `size_bytes`, `SizeBytes` | Current file size while active, or the final size. Go returns a `*int64`, nil until reported.                                                 |
 
 | **Status**                   | **Meaning**                                                                          |
 | ---------------------------- | ------------------------------------------------------------------------------------ |
@@ -909,11 +834,7 @@ console.log(`Recording started: ${recording.id}`);
 
 | **Parameter** | **Description** |
 | --- | --- |
-| `label` | Sets the prefix of the file name. A longer label is truncated to 120 characters.<br />**Default:** `recording`<br />**Maximum:** 120 characters<br />**Format:** letters, digits, and hyphens, with any other character replaced by an underscore<br />**Example:** `'login-flow'` |
-
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
+| `label` | Sets the prefix of the file name.<br />**Default:** `recording`<br />**Maximum:** 120 characters<br />**Format:** letters, digits, and hyphens, with any other character replaced by an underscore<br />**Example:** `'login-flow'` |
 
 ### Stop recording
 
@@ -1018,7 +939,7 @@ Download a recording to copy its video file from the sandbox to local disk. A do
 
 A download in a sandbox streams the file from the daemon, and an active recording can be downloaded with the part of the file written so far.
 
-Download a recording file after a [stop](#stop-recording) returns a completed recording. The SDKs hold the whole file in memory and return it as bytes, so write it to disk yourself.
+Download a recording file after a [stop](#stop-recording) returns a completed recording. To find the ID of a recording from an earlier session, [list the recordings](#list-recordings) in the sandbox first.
 
 ```typescript
 import { writeFile } from 'node:fs/promises';
@@ -1071,10 +992,6 @@ for (const display of info.displays) {
 }
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ### Get windows
 
 Get windows to list the windows open on a desktop. Each application draws in one or more windows, and the window manager keeps track of them.
@@ -1097,15 +1014,11 @@ for (const window of windows.windows) {
 }
 ```
 
-> **Notes:**
->
-> - **Prerequisites:** The desktop must be ready.
-
 ## Permissions
 
 Computer Use runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the desktop or toolbox operation grants the same access to one sandbox, without an API key. The sandbox read permission alone grants no toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the desktop or toolbox operation grants the same access to one sandbox, without an API key. The sandbox read permission alone grants no toolbox access.
 
 | **Permission**        | **Grants**                                                        |
 | --------------------- | ----------------------------------------------------------------- |
