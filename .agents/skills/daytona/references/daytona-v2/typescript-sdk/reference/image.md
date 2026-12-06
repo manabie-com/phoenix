@@ -321,6 +321,11 @@ Submit a builder without waiting for the image to become ready.
 Local files are archived and uploaded first, with the same timeouts as
 `buildFromContext`. With local files, `name` and `idleExpirySeconds` cannot
 be combined: idle expiry applies only to anonymous images.
+A submission that would start a new Dockerfile build throws
+`OrgSuspendedError` for a suspended organization and
+`ProjectBudgetExceededError` for a project at its monthly budget.
+A bare registry builder (`ImageBuilder.fromRegistry(...)` with no further
+steps) is an import, which starts no build and is not refused.
 
 **Parameters**:
 
@@ -350,7 +355,9 @@ uploaded is reused without uploading it again. `name` and
 `idleExpirySeconds` cannot be combined: idle expiry applies only to
 anonymous images. `timeoutSeconds` bounds the build request after the
 upload (see `BuildFromContextOptions`). Resolves once the build is
-submitted; wait with `get(id, { wait: 'ready' })`.
+submitted; wait with `get(id, { wait: 'ready' })`. A suspended
+organization or a project at its monthly budget refuses a new Dockerfile
+build, as in `build`.
 
 **Parameters**:
 
@@ -367,6 +374,14 @@ submitted; wait with `get(id, { wait: 'ready' })`.
 delete(imageId: string): Promise<void>;
 ```
 
+Delete an image by id or name. While the only sandboxes still using it
+are being deleted, the API refuses with 409 `SANDBOX_TRANSITION_IN_PROGRESS`,
+which this method retries for up to 30 seconds (honouring its retry hint),
+or, on an API that does not send that code for deletes yet, a plain
+`CONFLICT`. A plain `CONFLICT`, which is also the answer while a live
+sandbox still uses the image, throws `ConflictError` at once; right after
+deleting a sandbox, retry it after a moment.
+
 **Parameters**:
 
 - `imageId` _string_
@@ -382,6 +397,10 @@ followBuildLogs(
    imageId: string,
    options: BuildLogFollowOptions): Promise<BuildLogFollowResult>;
 ```
+
+Follow an image's build by its ID or name. `'search'` cannot be followed
+by name (`GET /images/search` is the search route): it throws a
+`BadRequestError` before any request; follow such an image by its ID.
 
 **Parameters**:
 
@@ -457,6 +476,11 @@ would silently relabel every sandbox created from it). A name that already
 exists throws `ImageNameTakenError`; a reserved prefix (`img_`, `snap_`,
 `sbx_`, `vol_`, `fn_`) throws `ImageNameReservedError`.
 
+The image is then read again by the id the promotion answered with, so
+the result reports the image's current state (its regions included), as
+`get()` does. The name is applied once the promotion succeeds; a failed
+read afterwards throws its error.
+
 **Parameters**:
 
 - `imageId` _string_
@@ -512,7 +536,11 @@ type BuildFromContextOptions = BuildImageOptions & {
   response, until the artifact settles (`ready`, `failed` or `error`), which
   is returned for the caller to check; a budget above the timer maximum
   waits without a deadline. A budget that runs out first throws
-  `RequestTimeoutError`. Omitted or zero sends one hold of the server's
+  `RequestTimeoutError`. A hold that fails transiently (no response, a
+  stalled read, HTTP 429 other than `LIMIT_EXCEEDED`, or a 5xx other than
+  501) is retried with back-off
+  within the budget; the timeout then carries the last failure as its
+  `cause`. Omitted or zero sends one hold of the server's
   default length and returns what the server reports.
 
 ***
@@ -549,7 +577,11 @@ type BuildFromContextOptions = BuildImageOptions & {
 - `name?` _string_
 - `anonymous?` _boolean_
 - `sandboxId?` _string_
-- `platform?` _'true' \| 'false' \| 'any'_
+- `platform?` _'true' \| 'false' \| 'any'_ - `'false'` (the server default) lists the project's own images, `'true'`
+  only the non-deprecated platform images the deployment publishes to every
+  project (the default one, if the deployment has one, carries
+  `default: true`), and `'any'` both. A deployment may publish no platform images, or no default:
+  then create from an image you register with `pull()` or `build()`.
 
 ***
 
@@ -712,7 +744,7 @@ type BuildLogEvent =
 - `code?` _ErrorCode \| (string & \{\})_
 - `source?` _string_
 - `traceId?` _string_
-- `retryAfterSeconds?` _number_ - `OVERLOADED` / `RATE_LIMITED`: how long to wait before retrying.
+- `retryAfterSeconds?` _number_ - `OVERLOADED` / `DELETE_LOCK_TIMEOUT` / `RATE_LIMITED`: how long to wait before retrying.
 - `feature?` _string_ - `FEATURE_NOT_ENABLED`: the feature the organization lacks.
 - `entitlement?` _string_ - `ENTITLEMENT_REQUIRED`: the entitlement the organization lacks.
 - `replacement?` _string_ - `GONE`: what replaces the removed resource or route.

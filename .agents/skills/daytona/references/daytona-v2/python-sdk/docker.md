@@ -40,6 +40,11 @@ Docker in a sandbox comes from the sandbox image, and starts in the background a
 
 Create the sandbox from an image that ships Docker Engine, and wait for Docker to become ready before you run Docker commands. A command sent earlier can fail because Docker is not answering yet. If Docker fails, read the [logs](#docker-logs), fix the configuration, and retry.
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select the image in **Source**
+4. Click **Create Sandbox**
+
 ```python
 from daytona import Daytona
 
@@ -66,11 +71,7 @@ print(response.stdout)
 | `image` | Sets the registry reference that pull() registers.<br />**Required**<br />**Format:** an OCI image reference<br />**Example:** `"docker:dind"` |
 | `name` | Sets the image name, which the sandbox starts from.<br />**Example:** `"docker-dind"` |
 | `timeout` | Sets how many seconds the wait for Docker lasts.<br />**Default:** `60`<br />**Value:** `0` for no deadline<br />**Example:** `120` |
-
-> **Notes:**
->
-> - **Prerequisites:** The image must ship Docker Engine.
-> - **Order:** Wait for Docker to be ready before you run Docker commands.
+| `wait` | Holds the get() request until the image is ready or failed.<br />**Value:** `"ready"` |
 
 ### Start modes
 
@@ -94,6 +95,14 @@ Choose how Docker starts when you create the sandbox. The value is case-insensit
 | `entrypoint`     | The image entrypoint starts Docker. The sandbox only waits for the socket and never starts `dockerd` itself.                                                                                                                 |
 | `off`            | The sandbox neither starts nor waits for Docker, and the state is `disabled`. The image entrypoint still runs, so a recognized Docker entrypoint still starts Docker; the state is then `unmanaged` with owner `entrypoint`. |
 
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click **Create**
+3. Select the image in **Source**
+4. Click **Add variable**
+5. Enter `DAYTONA_DOCKER_START` as the name
+6. Enter the start mode as the value
+7. Click **Create Sandbox**
+
 ```python
 from daytona import Daytona
 
@@ -107,7 +116,7 @@ sandbox = daytona.v2.create(
 | **Parameter** | **Description** |
 | --- | --- |
 | `env` | Sets environment variables inside the sandbox.<br />**Format:** names of letters, digits, and underscores that do not start with a digit<br />**Example:** `{"DAYTONA_DOCKER_START": "entrypoint"}` |
-| `image` | Sets the registered image that the sandbox starts from.<br />**Format:** an image name or ID<br />**Example:** `"docker-dind"` |
+| `image` | Sets the registered image that the sandbox starts from.<br />**Default:** the platform image whose default field is true in the [image list](./images.md#list-images)<br />**Format:** an image name or ID<br />**Example:** `"docker-dind"` |
 
 ## Get Docker status
 
@@ -119,10 +128,10 @@ Get the status before you run Docker commands, or after a failure to find its re
 
 | **Field**                                | **Description**                                                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `state`                              | Where Docker is in its startup. See the table below.                                        |
-| `owner`                              | Who starts Docker: `daemon` (the sandbox), `entrypoint` (the image), or `none`. |
-| `reason`                             | Why the state is what it is, such as a failure cause; `null` when there is nothing to add.  |
-| `processId` (`process_id` in Python) | The process with Docker's output, or `null`.                                                |
+| `state` (`State` in Go) | Where Docker is in its startup. See the table below. |
+| `owner` (`Owner` in Go) | Who starts Docker: `daemon` (the sandbox), `entrypoint` (the image), or `none`. |
+| `reason` (`Reason` in Go) | Why the state is what it is, such as a failure cause; `null`, or empty in Go, when there is nothing to add. |
+| `processId` (`process_id` in Python, `ProcessID` in Go) | The process with Docker's output, or `null`, or empty in Go. |
 
 | **State**             | **Meaning**                                                                                                                                                              |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -134,6 +143,10 @@ Get the status before you run Docker commands, or after a failure to find its re
 | **`disabled`**        | `DAYTONA_DOCKER_START` is `off`.                                                                                                                                         |
 | **`unmanaged`**       | `DOCKER_HOST` points to a non-local engine, or `DAYTONA_DOCKER_START` is `off` and a recognized Docker entrypoint starts Docker. The sandbox does not check that engine. |
 | **`unsupported`**     | Docker storage could not be prepared, for example because the image ships a non-empty `/var/lib/docker`, or the sandbox type has no Docker support.                    |
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Read **Engine** under **Docker**
 
 ```python
 from daytona import Daytona
@@ -172,10 +185,6 @@ except DockerWaitTimeoutError as e:
 | --- | --- |
 | `timeout` | Sets how many seconds the wait lasts.<br />**Default:** `60`<br />**Value:** `0` for no deadline<br />**Example:** `120` |
 
-> **Notes:**
->
-> - **Polling:** The wait also ends when Docker is `failed`, `not_present`, `disabled`, `unmanaged`, or `unsupported`, because these states do not become `ready` in the current boot. The wait keeps polling while Docker is `deferred`, and Docker deferred with reason `function-ready-template` stays deferred for the whole boot.
-
 ## Docker logs
 
 Docker logs are the output that the Docker daemon writes while it starts and runs, including the errors that stop it from starting or that make it exit later. A daemon runs in the background with no terminal, so its logs are the main record of what it did and why it failed.
@@ -183,6 +192,10 @@ Docker logs are the output that the Docker daemon writes while it starts and run
 The output of Docker in a sandbox is kept in the logs of the process that runs Docker, and the Docker status of the sandbox names that process.
 
 Read the logs when the Docker status reports a failure. When the sandbox starts Docker itself, the process has the fixed name in the examples below, and its logs stay readable after Docker exits. When the image entrypoint starts Docker, its output is in the entrypoint's logs.
+
+1. Go to [Daytona Sandboxes ↗](https://app.daytona.com/dashboard/sandboxes)
+2. Click the sandbox
+3. Click **View Docker logs**
 
 ```python
 from daytona import Daytona
@@ -200,11 +213,6 @@ if status.process_id:
 | **Parameter** | **Description** |
 | --- | --- |
 | `process` | Sets the process whose logs to read.<br />**Required**<br />**Format:** a process ID or alias<br />**Example:** `"dockerd"` |
-
-> **Notes:**
->
-> - **Results:** When the owner is `entrypoint`, Docker's output is in the logs of the image entrypoint.
-> - **Behaviour:** When the status owner is `daemon`, the process alias `dockerd` stays readable after Docker exits.
 
 ## Docker storage
 
@@ -229,13 +237,13 @@ Use a captured image or a snapshot to start new sandboxes with Docker data alrea
 
 | **Operation**                 | **Docker data**                                                                                                                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Images and snapshots**      | Each sandbox created from a [captured image](./images.md#capture-images) or a [snapshot](./snapshots.md#restore-snapshots) gets its own copy of the source's Docker images, containers, and volumes, and can create new ones. |
+| **Images and snapshots**      | Each sandbox created from a [captured image](./images.md#capture-images) or a [snapshot](./snapshots.md#create-sandboxes-from-snapshots) gets its own copy of the source's Docker images, containers, and volumes, and can create new ones. |
 
 ## Permissions
 
 Docker access runs through the toolbox of a sandbox. Access is governed by one project permission, which you can grant to an [organization role](./organizations.md#roles) or an [API key](./api-keys.md).
 
-A [sandbox access token](./sandboxes.md#create-an-access-token) with the toolbox operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
+A [sandbox access token](./operations.md#create-an-access-token) with the toolbox operation grants the same access to a single sandbox, without an API key. The sandbox read permission alone does not grant toolbox access.
 
 | **Permission**        | **Grants**                                      |
 | --------------------- | ----------------------------------------------- |

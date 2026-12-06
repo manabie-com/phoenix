@@ -136,7 +136,7 @@ only: other platforms raise `UnsupportedOperationError` for a
 
 ```python
 def start(*,
-          resolution: ComputerUseResolution | None = None) -> ComputerUseLifecycleResult
+          resolution: ComputerUseResolution | None = None) -> ComputerUseLifecycleResponse
 ```
 
 Start the desktop.
@@ -157,7 +157,7 @@ def status() -> ComputerUseStatusResponse
 #### ComputerUseService.stop
 
 ```python
-def stop() -> ComputerUseLifecycleResult
+def stop() -> ComputerUseLifecycleResponse
 ```
 
 ## AsyncComputerUseService
@@ -182,7 +182,7 @@ async def status() -> ComputerUseStatusResponse
 
 ```python
 async def start(*,
-                resolution: ComputerUseResolution | None = None) -> ComputerUseLifecycleResult
+                resolution: ComputerUseResolution | None = None) -> ComputerUseLifecycleResponse
 ```
 
 Start the desktop.
@@ -197,7 +197,7 @@ the new resolution instead. Linux sandboxes only: other platforms raise
 #### AsyncComputerUseService.stop
 
 ```python
-async def stop() -> ComputerUseLifecycleResult
+async def stop() -> ComputerUseLifecycleResponse
 ```
 
 #### AsyncComputerUseService.restart
@@ -236,7 +236,7 @@ def find(*,
          name: str | None = None,
          name_match: ComputerUseA11yNameMatch | None = None,
          states: Sequence[str] | None = None,
-         limit: int | None = None) -> ComputerUseA11yFindResult
+         limit: int | None = None) -> ComputerUseA11yFindResponse
 ```
 
 #### A11yService.focus
@@ -263,7 +263,7 @@ def set_value(*, id: str, value: str) -> None
 def tree(*,
          scope: ComputerUseA11yScope,
          pid: int | None = None,
-         max_depth: int | None = None) -> ComputerUseA11yTree
+         max_depth: int | None = None) -> ComputerUseA11yTreeResponse
 ```
 
 Read the accessibility tree, at most 256 levels below the root.
@@ -290,7 +290,7 @@ def __init__() -> None
 async def tree(*,
                scope: ComputerUseA11yScope,
                pid: int | None = None,
-               max_depth: int | None = None) -> ComputerUseA11yTree
+               max_depth: int | None = None) -> ComputerUseA11yTreeResponse
 ```
 
 Read the accessibility tree, at most 256 levels below the root.
@@ -309,7 +309,7 @@ async def find(*,
                name: str | None = None,
                name_match: ComputerUseA11yNameMatch | None = None,
                states: Sequence[str] | None = None,
-               limit: int | None = None) -> ComputerUseA11yFindResult
+               limit: int | None = None) -> ComputerUseA11yFindResponse
 ```
 
 #### AsyncA11yService.focus
@@ -347,19 +347,19 @@ def __init__() -> None
 #### AddonProcessesService.errors
 
 ```python
-def errors(name: str, /) -> ComputerUseProcessErrors
+def errors(name: str, /) -> ComputerUseProcessErrorsResponse
 ```
 
 #### AddonProcessesService.logs
 
 ```python
-def logs(name: str, /) -> ComputerUseProcessLogs
+def logs(name: str, /) -> ComputerUseProcessLogsResponse
 ```
 
 #### AddonProcessesService.restart
 
 ```python
-def restart(name: str, /) -> ComputerUseProcessRestartResult
+def restart(name: str, /) -> ComputerUseProcessRestartResponse
 ```
 
 #### AddonProcessesService.status
@@ -405,19 +405,19 @@ async def status(name: str, /) -> ComputerUseProcessRunningStatus
 #### AsyncAddonProcessesService.restart
 
 ```python
-async def restart(name: str, /) -> ComputerUseProcessRestartResult
+async def restart(name: str, /) -> ComputerUseProcessRestartResponse
 ```
 
 #### AsyncAddonProcessesService.logs
 
 ```python
-async def logs(name: str, /) -> ComputerUseProcessLogs
+async def logs(name: str, /) -> ComputerUseProcessLogsResponse
 ```
 
 #### AsyncAddonProcessesService.errors
 
 ```python
-async def errors(name: str, /) -> ComputerUseProcessErrors
+async def errors(name: str, /) -> ComputerUseProcessErrorsResponse
 ```
 
 ## DisplayService
@@ -437,13 +437,13 @@ def __init__() -> None
 #### DisplayService.info
 
 ```python
-def info() -> ComputerUseDisplayInfo
+def info() -> ComputerUseDisplayInfoResponse
 ```
 
 #### DisplayService.windows
 
 ```python
-def windows() -> ComputerUseDisplayWindows
+def windows() -> ComputerUseDisplayWindowsResponse
 ```
 
 ## AsyncDisplayService
@@ -461,13 +461,13 @@ def __init__() -> None
 #### AsyncDisplayService.info
 
 ```python
-async def info() -> ComputerUseDisplayInfo
+async def info() -> ComputerUseDisplayInfoResponse
 ```
 
 #### AsyncDisplayService.windows
 
 ```python
-async def windows() -> ComputerUseDisplayWindows
+async def windows() -> ComputerUseDisplayWindowsResponse
 ```
 
 ## KeyboardService
@@ -594,7 +594,7 @@ def scroll(*,
            x: int,
            y: int,
            direction: ComputerUseScrollDirection,
-           amount: int | None = None) -> ComputerUseScrollResult
+           amount: int | None = None) -> ComputerUseScrollResponse
 ```
 
 ## AsyncMouseService
@@ -649,7 +649,7 @@ async def scroll(*,
                  x: int,
                  y: int,
                  direction: ComputerUseScrollDirection,
-                 amount: int | None = None) -> ComputerUseScrollResult
+                 amount: int | None = None) -> ComputerUseScrollResponse
 ```
 
 ## RecordingService
@@ -697,11 +697,29 @@ with progress and cancellation.
 def get(id: str, /) -> ComputerUseRecording
 ```
 
+Read one recording, a live one included.
+
+While `end_time` is unset the recording is live, and its `status`
+is `recording`, `stopping`, `duration_limit_reached` or
+`size_limit_reached` (a limit was hit and the file is still being
+finalized), so do not use its file yet. A recording whose capture
+failed is still returned, with `status` `failed`; check a final
+recording's `status` as described on `stop()` before using its
+file.
+
 #### RecordingService.list
 
 ```python
-def list() -> ComputerUseRecordingList
+def list() -> ComputerUseRecordingsResponse
 ```
+
+List the live and retained recordings (one response, not paginated).
+
+Failed recordings stay in the list with `status` `failed`. A
+recording without `end_time` is still live, whatever its `status`
+(`duration_limit_reached` and `size_limit_reached` are also
+reported while a limit-ended recording is being finalized); check a
+final recording's `status` as described on `stop()`.
 
 #### RecordingService.start
 
@@ -709,11 +727,41 @@ def list() -> ComputerUseRecordingList
 def start(*, label: str | None = None) -> ComputerUseRecording
 ```
 
+Start recording the desktop and return the new recording (`status` `recording`).
+
+Raises `DesktopNotReadyError` (409, `DESKTOP_NOT_READY`) while the
+desktop is not ready, `AddonUnavailableError` (503,
+`ADDON_UNAVAILABLE`) when the sandbox cannot record, and
+`BadRequestError` when the recording limits are reached. A recording
+whose capture fails after it started is reported with `status`
+`failed` by `stop()`, `get()` and `list()`.
+
 #### RecordingService.stop
 
 ```python
 def stop(*, id: str) -> ComputerUseRecording
 ```
+
+Stop a recording and return its final metadata (`end_time` set).
+
+A successful return does not mean the file is usable: check
+`status` first. A recording is final once `end_time` is set, and
+only a final `completed`, `duration_limit_reached` or
+`size_limit_reached` recording has a usable file at `file_path`.
+`failed` (the capture ended on its own or produced no usable output)
+has none, and `interrupted` (the encoder had to be killed) may leave
+a partial or unplayable file. The vocabulary is open: treat any other
+value as not usable.
+
+Example::
+
+    rec = sandbox.computer_use.recording.start(label="demo")
+    # ... drive the desktop ...
+    rec = sandbox.computer_use.recording.stop(id=rec.id)
+    if rec.status in ("completed", "duration_limit_reached", "size_limit_reached"):
+        data = sandbox.computer_use.recording.download(rec.id)
+    else:
+        print(f"recording \{rec.id\} ended \{rec.status\}")
 
 ## AsyncRecordingService
 
@@ -733,23 +781,71 @@ def __init__() -> None
 async def start(*, label: str | None = None) -> ComputerUseRecording
 ```
 
+Start recording the desktop and return the new recording (`status` `recording`).
+
+Raises `DesktopNotReadyError` (409, `DESKTOP_NOT_READY`) while the
+desktop is not ready, `AddonUnavailableError` (503,
+`ADDON_UNAVAILABLE`) when the sandbox cannot record, and
+`BadRequestError` when the recording limits are reached. A recording
+whose capture fails after it started is reported with `status`
+`failed` by `stop()`, `get()` and `list()`.
+
 #### AsyncRecordingService.stop
 
 ```python
 async def stop(*, id: str) -> ComputerUseRecording
 ```
 
+Stop a recording and return its final metadata (`end_time` set).
+
+A successful return does not mean the file is usable: check
+`status` first. A recording is final once `end_time` is set, and
+only a final `completed`, `duration_limit_reached` or
+`size_limit_reached` recording has a usable file at `file_path`.
+`failed` (the capture ended on its own or produced no usable output)
+has none, and `interrupted` (the encoder had to be killed) may leave
+a partial or unplayable file. The vocabulary is open: treat any other
+value as not usable.
+
+Example::
+
+    rec = await sandbox.computer_use.recording.start(label="demo")
+    # ... drive the desktop ...
+    rec = await sandbox.computer_use.recording.stop(id=rec.id)
+    if rec.status in ("completed", "duration_limit_reached", "size_limit_reached"):
+        data = await sandbox.computer_use.recording.download(rec.id)
+    else:
+        print(f"recording \{rec.id\} ended \{rec.status\}")
+
 #### AsyncRecordingService.list
 
 ```python
-async def list() -> ComputerUseRecordingList
+async def list() -> ComputerUseRecordingsResponse
 ```
+
+List the live and retained recordings (one response, not paginated).
+
+Failed recordings stay in the list with `status` `failed`. A
+recording without `end_time` is still live, whatever its `status`
+(`duration_limit_reached` and `size_limit_reached` are also
+reported while a limit-ended recording is being finalized); check a
+final recording's `status` as described on `stop()`.
 
 #### AsyncRecordingService.get
 
 ```python
 async def get(id: str, /) -> ComputerUseRecording
 ```
+
+Read one recording, a live one included.
+
+While `end_time` is unset the recording is live, and its `status`
+is `recording`, `stopping`, `duration_limit_reached` or
+`size_limit_reached` (a limit was hit and the file is still being
+finalized), so do not use its file yet. A recording whose capture
+failed is still returned, with `status` `failed`; check a final
+recording's `status` as described on `stop()` before using its
+file.
 
 #### AsyncRecordingService.download
 
@@ -798,7 +894,7 @@ def screenshot(*,
                format: ComputerUseScreenshotFormat | None = None,
                quality: int | None = None,
                scale: float | None = None,
-               show_cursor: bool | None = None) -> ComputerUseScreenshot
+               show_cursor: bool | None = None) -> ComputerUseScreenshotResponse
 ```
 
 Capture the screen, or `region` of it.
@@ -825,7 +921,7 @@ async def screenshot(*,
                      format: ComputerUseScreenshotFormat | None = None,
                      quality: int | None = None,
                      scale: float | None = None,
-                     show_cursor: bool | None = None) -> ComputerUseScreenshot
+                     show_cursor: bool | None = None) -> ComputerUseScreenshotResponse
 ```
 
 Capture the screen, or `region` of it.
@@ -1095,6 +1191,22 @@ class ComputerUseRecording()
 - `end_time` _Optional\[datetime\] = None_
 - `duration_seconds` _Optional\[float\] = None_
 - `size_bytes` _Optional\[int\] = None_
+
+#### parse\_computer\_use\_status
+
+```python
+def parse_computer_use_status(body: object) -> ComputerUseStatusResponse
+```
+
+Decode a computer-use status response body exactly as `sandbox.computer_use.status()` does.
+
+For apps that reach the toolbox through their own transport: `body` is the
+decoded JSON value of the toolbox's `GET /computeruse/status` response
+(`json.loads(text)`, a mapping), not the response bytes or text, which
+are refused as not an object. An unrecognized status/desktop pair comes
+back as `ComputerUseUnknownStatus` with the raw values; a body that
+breaks the contract raises `BadRequestError` (400, `BAD_REQUEST`,
+source `SDK`) naming the field.
 
 ## ComputerUseMouseButton
 
