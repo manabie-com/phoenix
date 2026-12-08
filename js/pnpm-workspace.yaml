@@ -77,9 +77,12 @@ overrides:
   # jest 30, test-exclude and storybook's docgen plugin pin glob 10/13 and
   # minimatch 9/10 (AbortSignal traversal bypass, globparts amplification DoS).
   "glob@>=9.0.0 <14.0.2": "^14.0.2"
-  "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
+  # 11.0.10 also fixes escape() literal mismatch (GHSA-c859-jr93-m5j4) and the
+  # shared matcher cache proto-key bypass (GHSA-3924-r96c-gp9w).
+  "minimatch@>=7.0.0 <11.0.10": "^11.0.10"
   # typedoc calls Minimatch#matchOne, which minimatch 11 removed, and no typedoc
-  # release supports 11 yet. typedoc only matches globs from our own config.
+  # release supports 11 yet. typedoc only matches globs from our own config and
+  # never calls minimatch.escape(), so GHSA-c859-jr93-m5j4 is unreachable here.
   "typedoc>minimatch": "10.2.6"
   # @figma/code-connect 1.x pins zod 3.25.58 (GHSA-mrhx-c7xc-m3w5); 2.x depends on zod 4.6.7.
   "@figma/code-connect@<2": "^2.1.1"
