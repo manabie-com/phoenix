@@ -18,6 +18,12 @@ What it recognises is what the walker does: Gemini inline parts (``inline_data``
 ``inlineData``) and ``data:`` URLs, which covers Gemini and OpenAI requests. Anthropic
 and Bedrock base64 sources are not rewritten and stay inline.
 
+The same goes for ``llm.input_messages`` and ``llm.output_messages``, so an app can raise
+``OPENINFERENCE_BASE64_IMAGE_MAX_LENGTH`` to see its images in the span view without
+putting them back in the ``spans`` table. There the size threshold applies to each image
+URL rather than to the whole value; once one image picks the attribute, every ``data:``
+URL of a stored type in it moves, small ones included.
+
 Wired in by :class:`MediaOffloadingBulkInserter`, which ``create_app`` builds in place
 of upstream's ``BulkInserter``: upstream's insert loop, which upstream keeps reworking,
 is not edited at all. Spans handed to the inserter's constructor as
@@ -31,9 +37,10 @@ It never costs a span its media. Anything that cannot be stored — a type Phoen
 store, a payload that does not decode, a store that errors or is slow — stays inline,
 exactly as it arrived.
 
-Whatever reads ``input.value`` / ``output.value`` back — the span view, REST and client
-span exports, evals over exported traces — gets the reference, not the bytes. Phoenix's
-own views and replay resolve it; an outside reader fetches ``GET /v1/media/<sha256>``.
+Whatever reads ``input.value`` / ``output.value`` or the messages back — the span view,
+REST and client span exports, evals over exported traces — gets the reference, not the
+bytes. Phoenix's own views and replay resolve it; an outside reader fetches
+``GET /v1/media/<sha256>``.
 A rewritten value is re-serialised, so it is no longer byte-identical to what the app
 sent: whitespace is compacted, a duplicated key keeps its last value, and numbers are
 re-printed (``1e400`` becomes ``Infinity``). A value with nothing stored keeps its exact
@@ -52,13 +59,17 @@ import os
 from collections import OrderedDict
 from dataclasses import replace
 from time import monotonic
-from typing import Any, Mapping, Optional
+from typing import Any, Mapping, Optional, Union
 
-from openinference.semconv.trace import SpanAttributes
+from openinference.semconv.trace import MessageAttributes, SpanAttributes
 from typing_extensions import TypeGuard
 
 from phoenix.db.bulk_inserter import BulkInserter
-from phoenix.server.api.helpers.dataset_example_media import MediaStorer, replace_inline_media
+from phoenix.server.api.helpers.dataset_example_media import (
+    MediaStorer,
+    replace_inline_media,
+    span_block_image_url,
+)
 from phoenix.server.api.helpers.media import (
     StoredMedia,
     mark_media_referenced,
@@ -79,8 +90,13 @@ Read here rather than in ``phoenix.config`` for the reason ``media_storage._conf
 gives: that module is upstream's, and nothing else needs this value.
 """
 
-_ATTRIBUTES = (SpanAttributes.INPUT_VALUE, SpanAttributes.OUTPUT_VALUE)
-"""Where instrumentation records the raw request and response."""
+_ATTRIBUTES = (
+    SpanAttributes.INPUT_VALUE,
+    SpanAttributes.OUTPUT_VALUE,
+    SpanAttributes.LLM_INPUT_MESSAGES,
+    SpanAttributes.LLM_OUTPUT_MESSAGES,
+)
+"""Where instrumentation records the raw request and response, and the messages."""
 
 _MIN_CHARS = 32_768
 """
@@ -88,7 +104,13 @@ Shorter values are not parsed at all. Nothing that small is worth a store round 
 and it keeps the cost of this module at one length check for almost every span.
 """
 
-_MARKERS = ('"inline_data"', '"inlineData"', "data:image/", "data:application/pdf")
+_DATA_URL_PREFIXES = ("data:image/", "data:application/pdf")
+"""The ``data:`` URLs of types Phoenix stores."""
+
+_RecordedValue = Union[str, list[Any]]
+"""A value worth rewriting: a string attribute, or a span's list of messages."""
+
+_MARKERS = ('"inline_data"', '"inlineData"', *_DATA_URL_PREFIXES)
 """
 A value is parsed only if it holds one of the shapes the walker replaces: a Gemini
 inline part (snake_case from the Python SDK, camelCase from the JS SDK and REST API), or
@@ -160,7 +182,9 @@ class MediaOffloadingBulkInserter(BulkInserter):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._offloader = SpanMediaOffloader(self._db)
-        self._to_offload: "Optional[asyncio.Queue[tuple[Span, str, dict[str, str]]]]" = None
+        self._to_offload: "Optional[asyncio.Queue[tuple[Span, str, dict[str, _RecordedValue]]]]" = (
+            None
+        )
         self._offload_workers: "list[asyncio.Task[None]]" = []
         self._offloading = 0
         """Spans waiting to upload or uploading, which are in neither of upstream's queues."""
@@ -190,7 +214,7 @@ class MediaOffloadingBulkInserter(BulkInserter):
             await super()._enqueue_span(span, project_name)
 
     async def _offload_worker(
-        self, to_offload: "asyncio.Queue[tuple[Span, str, dict[str, str]]]"
+        self, to_offload: "asyncio.Queue[tuple[Span, str, dict[str, _RecordedValue]]]"
     ) -> None:
         while True:
             span, project_name, candidates = await to_offload.get()
@@ -257,18 +281,18 @@ class SpanMediaOffloader:
         self._uploading: "dict[str, asyncio.Future[Optional[StoredMedia]]]" = {}
         """Files being uploaded right now, so a span carrying one too waits for that upload."""
 
-    def candidates(self, span: Span) -> dict[str, str]:
+    def candidates(self, span: Span) -> dict[str, _RecordedValue]:
         """The span's values worth rewriting, or none when offloading is off or paused."""
         if not get_env_span_media_offload() or self._store_paused():
             return {}
-        candidates: dict[str, str] = {}
+        candidates: dict[str, _RecordedValue] = {}
         for key in _ATTRIBUTES:
             value = get_attribute_value(span.attributes, key)
-            if _worth_parsing(value):
+            if _worth_rewriting(value):
                 candidates[key] = value
         return candidates
 
-    async def offload(self, span: Span, candidates: Mapping[str, str]) -> Span:
+    async def offload(self, span: Span, candidates: Mapping[str, _RecordedValue]) -> Span:
         """
         The span with its inline media moved to the media store, or the span unchanged.
 
@@ -309,7 +333,7 @@ class SpanMediaOffloader:
         return offloaded
 
     async def _offloaded(
-        self, span: Span, candidates: Mapping[str, str]
+        self, span: Span, candidates: Mapping[str, _RecordedValue]
     ) -> tuple[Span, list[StoredMedia], list[StoredMedia]]:
         """
         The span with its inline media replaced, the media that replaced it, and which of
@@ -419,7 +443,9 @@ async def _sha256(content: bytes) -> str:
     return await asyncio.to_thread(lambda: hashlib.sha256(content).hexdigest())
 
 
-def _worth_parsing(value: Any) -> TypeGuard[str]:
+def _worth_rewriting(value: Any) -> TypeGuard[_RecordedValue]:
+    if isinstance(value, list):
+        return _holds_large_image_url(value)
     return (
         isinstance(value, str)
         and len(value) >= _MIN_CHARS
@@ -427,8 +453,27 @@ def _worth_parsing(value: Any) -> TypeGuard[str]:
     )
 
 
-async def _replace_in_value(store: MediaStorer, value: str) -> str:
-    """A recorded value with its inline media replaced, whether JSON or a bare URL."""
+def _holds_large_image_url(messages: list[Any]) -> bool:
+    """Whether a span's messages hold an image part whose URL is large inline media."""
+    for message in messages:
+        contents = get_attribute_value(message, MessageAttributes.MESSAGE_CONTENTS)
+        if not isinstance(contents, list):
+            continue
+        for block in contents:
+            url = span_block_image_url(block) if isinstance(block, Mapping) else None
+            if url and len(url) >= _MIN_CHARS and url.startswith(_DATA_URL_PREFIXES):
+                return True
+    return False
+
+
+async def _replace_in_value(store: MediaStorer, value: _RecordedValue) -> _RecordedValue:
+    """
+    A recorded value with its inline media replaced: a string holding JSON or a bare
+    URL, or a span's list of messages.
+    """
+    if not isinstance(value, str):
+        replaced_messages: list[Any] = await replace_inline_media(store, value)
+        return replaced_messages
     try:
         parsed = json.loads(value)
     except ValueError:

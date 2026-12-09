@@ -61,7 +61,7 @@ def _is_block_sequence(value: Any) -> bool:
     return isinstance(value, Sequence) and not isinstance(value, str)
 
 
-def _span_block_image_url(block: Mapping[str, Any]) -> Optional[str]:
+def span_block_image_url(block: Mapping[str, Any]) -> Optional[str]:
     """The URL an image block on a span points at, if it is one."""
     image = get_attribute_value(block, MESSAGE_CONTENT_IMAGE)
     if not isinstance(image, Mapping):
@@ -96,12 +96,12 @@ def span_message_media_content(
     if not isinstance(contents, Sequence) or isinstance(contents, str):
         return None
     blocks = [block for block in contents if isinstance(block, Mapping)]
-    if not any(_span_block_image_url(block) is not None for block in blocks):
+    if not any(span_block_image_url(block) is not None for block in blocks):
         return None
 
     parts: list[dict[str, Any]] = []
     for block in blocks:
-        if (url := _span_block_image_url(block)) is not None:
+        if (url := span_block_image_url(block)) is not None:
             parts.append({"type": "image_url", "image_url": {"url": url}})
             continue
         text = get_attribute_value(block, MESSAGE_CONTENT_TEXT)
