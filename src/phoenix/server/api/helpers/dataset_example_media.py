@@ -418,5 +418,6 @@ __all__ = [
     "externalize_inline_media",
     "replace_inline_media",
     "with_example_media",
+    "span_block_image_url",
     "span_message_media_content",
 ]

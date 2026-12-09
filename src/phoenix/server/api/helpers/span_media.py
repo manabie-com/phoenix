@@ -20,9 +20,10 @@ and Bedrock base64 sources are not rewritten and stay inline.
 
 The same goes for ``llm.input_messages`` and ``llm.output_messages``, so an app can raise
 ``OPENINFERENCE_BASE64_IMAGE_MAX_LENGTH`` to see its images in the span view without
-putting them back in the ``spans`` table. There the size threshold applies to each image
-URL rather than to the whole value; once one image picks the attribute, every ``data:``
-URL of a stored type in it moves, small ones included.
+putting them back in the ``spans`` table. There only the image parts' URLs are read and
+rewritten, and the size threshold applies to their total: once it is reached, every image
+URL in the attribute that is a ``data:`` URL of a stored type moves, small ones included.
+Text that happens to hold a ``data:`` URL stays as recorded.
 
 Wired in by :class:`MediaOffloadingBulkInserter`, which ``create_app`` builds in place
 of upstream's ``BulkInserter``: upstream's insert loop, which upstream keeps reworking,
@@ -59,9 +60,14 @@ import os
 from collections import OrderedDict
 from dataclasses import replace
 from time import monotonic
-from typing import Any, Mapping, Optional, Union
+from typing import Any, Iterator, Mapping, Optional, Union
 
-from openinference.semconv.trace import MessageAttributes, SpanAttributes
+from openinference.semconv.trace import (
+    ImageAttributes,
+    MessageAttributes,
+    MessageContentAttributes,
+    SpanAttributes,
+)
 from typing_extensions import TypeGuard
 
 from phoenix.db.bulk_inserter import BulkInserter
@@ -101,11 +107,17 @@ _ATTRIBUTES = (
 _MIN_CHARS = 32_768
 """
 Shorter values are not parsed at all. Nothing that small is worth a store round trip,
-and it keeps the cost of this module at one length check for almost every span.
+and it keeps the cost of this module at one length check for almost every span's
+``input.value`` / ``output.value``, plus one pass over the image URLs of its messages.
 """
 
 _DATA_URL_PREFIXES = ("data:image/", "data:application/pdf")
 """The ``data:`` URLs of types Phoenix stores."""
+
+_IMAGE_URL_IN_BLOCK = (
+    f"{MessageContentAttributes.MESSAGE_CONTENT_IMAGE}.{ImageAttributes.IMAGE_URL}"
+)
+"""Where an image part of a message holds its URL."""
 
 _RecordedValue = Union[str, list[Any]]
 """A value worth rewriting: a string attribute, or a span's list of messages."""
@@ -454,16 +466,43 @@ def _worth_rewriting(value: Any) -> TypeGuard[_RecordedValue]:
 
 
 def _holds_large_image_url(messages: list[Any]) -> bool:
-    """Whether a span's messages hold an image part whose URL is large inline media."""
-    for message in messages:
+    """Whether a span's messages hold image URLs of inline media that are large together."""
+    num_chars = 0
+    for _, _, url in _inline_image_urls(messages):
+        num_chars += len(url)
+        if num_chars >= _MIN_CHARS:
+            return True
+    return False
+
+
+def _inline_image_urls(messages: list[Any]) -> Iterator[tuple[int, int, str]]:
+    """Each image part's ``data:`` URL of a stored type, with its message and part index."""
+    for message_index, message in enumerate(messages):
         contents = get_attribute_value(message, MessageAttributes.MESSAGE_CONTENTS)
         if not isinstance(contents, list):
             continue
-        for block in contents:
+        for block_index, block in enumerate(contents):
             url = span_block_image_url(block) if isinstance(block, Mapping) else None
-            if url and len(url) >= _MIN_CHARS and url.startswith(_DATA_URL_PREFIXES):
-                return True
-    return False
+            if url and url.startswith(_DATA_URL_PREFIXES):
+                yield message_index, block_index, url
+
+
+async def _replace_image_urls(store: MediaStorer, messages: list[Any]) -> list[Any]:
+    """A span's messages with each image part's inline media replaced."""
+    replaced_messages = list(messages)
+    for message_index, block_index, url in _inline_image_urls(messages):
+        replaced_url = await replace_inline_media(store, url)
+        if replaced_url == url:
+            continue
+        message = replaced_messages[message_index]
+        contents = list(get_attribute_value(message, MessageAttributes.MESSAGE_CONTENTS) or ())
+        contents[block_index] = _with_attribute(
+            contents[block_index], _IMAGE_URL_IN_BLOCK, replaced_url
+        )
+        replaced_messages[message_index] = _with_attribute(
+            message, MessageAttributes.MESSAGE_CONTENTS, contents
+        )
+    return replaced_messages
 
 
 async def _replace_in_value(store: MediaStorer, value: _RecordedValue) -> _RecordedValue:
@@ -472,8 +511,7 @@ async def _replace_in_value(store: MediaStorer, value: _RecordedValue) -> _Recor
     URL, or a span's list of messages.
     """
     if not isinstance(value, str):
-        replaced_messages: list[Any] = await replace_inline_media(store, value)
-        return replaced_messages
+        return await _replace_image_urls(store, value)
     try:
         parsed = json.loads(value)
     except ValueError:
