@@ -83,6 +83,11 @@ that timeout and 600 seconds (`0`: no bound). No total deadline
 bounds the upload.
 With local files, `name` and `idle_expiry_seconds` cannot be
 combined: idle expiry applies only to anonymous images.
+A submission that would start a new Dockerfile build raises
+`OrgSuspendedError` for a suspended organization and
+`ProjectBudgetExceededError` for a project at its monthly budget.
+A bare registry builder (`ImageBuilder.from_registry(...)` with no
+further steps) is an import, which starts no build and is not refused.
 
 #### ImagesService.build\_from\_context
 
@@ -114,13 +119,24 @@ cannot be combined: idle expiry applies only to anonymous images.
 seconds, replacing the client's request timeout for it; `0`, or a
 value above about 24.8 days, is no limit. The upload keeps its own
 bounds. Returns as soon as the build is submitted; wait with
-`get` (`wait="ready"`).
+`get` (`wait="ready"`). A suspended organization or a project
+at its monthly budget refuses a new Dockerfile build, as in `build`.
 
 #### ImagesService.delete
 
 ```python
 def delete(image_id: str, /) -> None
 ```
+
+Delete an image by id or name.
+
+While the only sandboxes still using the image are being deleted, the
+API refuses with 409 `SANDBOX_TRANSITION_IN_PROGRESS`, which this
+method retries for up to 30 seconds (honouring its retry hint), or, on
+an API that does not send that code for deletes yet, a plain
+`CONFLICT`. A plain `CONFLICT`, which is also the answer while a
+live sandbox still uses the image, raises `ConflictError` at
+once; right after deleting a sandbox, retry it after a moment.
 
 #### ImagesService.follow\_build\_logs
 
@@ -134,9 +150,13 @@ def follow_build_logs(image_id: str,
                       timeout: Optional[float] = None) -> BuildLogFollowResult
 ```
 
-Observe a submitted image build. `timeout` is the observation budget
-in seconds (not an execution TTL); omitted, `0` or a value above about
-24.8 days adds no deadline.
+Observe a submitted image build, by the image's ID or name.
+`timeout` is the observation budget in seconds (not an execution
+TTL); omitted, `0` or a value above about 24.8 days adds no deadline.
+
+`"search"` cannot be followed by name (`GET /images/search` is the
+search route): it raises `BadRequestError` before any request;
+follow such an image by its ID.
 
 #### ImagesService.get
 
@@ -192,10 +212,13 @@ Reads `GET /images/search` (every region, eventually consistent: an
 image you just created may be missing until the index catches up; `get`
 reads it at once) and, on a deployment without search, `GET /images`.
 
-`platform` picks the shared images Daytona publishes for every
-project: `"false"` (the server default) lists the project's own
-images, `"true"` lists only the non-deprecated platform images (the
-default one carries `default=True`), and `"any"` lists both.
+`platform` picks the shared images the platform publishes to every
+project of the deployment: `"false"` (the server default) lists the
+project's own images, `"true"` lists only the non-deprecated
+platform images (the default one, if the deployment has one, carries
+`default=True`), and `"any"` lists both. A deployment may publish
+no platform images, or no default: then create from an image you
+register with `pull` or `build`.
 
 #### ImagesService.promote
 
@@ -211,6 +234,11 @@ rename would silently relabel every sandbox created from it). A name
 that already exists raises `ImageNameTakenError`; a reserved
 prefix (`img_`, `snap_`, `sbx_`, `vol_`, `fn_`) raises
 `ImageNameReservedError`.
+
+The image is then read again by the id the promotion answered with, so
+the result reports the image's current state (its regions included),
+as `get` does. The name is applied once the promotion succeeds;
+a failed read afterwards raises its error.
 
 #### ImagesService.pull
 
@@ -260,9 +288,13 @@ async def follow_build_logs(image_id: str,
                             timeout: Optional[float] = None) -> BuildLogFollowResult
 ```
 
-Observe a submitted image build. `timeout` is the observation budget
-in seconds (not an execution TTL); omitted, `0` or a value above about
-24.8 days adds no deadline.
+Observe a submitted image build, by the image's ID or name.
+`timeout` is the observation budget in seconds (not an execution
+TTL); omitted, `0` or a value above about 24.8 days adds no deadline.
+
+`"search"` cannot be followed by name (`GET /images/search` is the
+search route): it raises `BadRequestError` before any request;
+follow such an image by its ID.
 
 #### AsyncImagesService.build
 
@@ -306,6 +338,11 @@ that timeout and 600 seconds (`0`: no bound). No total deadline
 bounds the upload.
 With local files, `name` and `idle_expiry_seconds` cannot be
 combined: idle expiry applies only to anonymous images.
+A submission that would start a new Dockerfile build raises
+`OrgSuspendedError` for a suspended organization and
+`ProjectBudgetExceededError` for a project at its monthly budget.
+A bare registry builder (`ImageBuilder.from_registry(...)` with no
+further steps) is an import, which starts no build and is not refused.
 
 #### AsyncImagesService.build\_from\_context
 
@@ -337,7 +374,8 @@ cannot be combined: idle expiry applies only to anonymous images.
 seconds, replacing the client's request timeout for it; `0`, or a
 value above about 24.8 days, is no limit. The upload keeps its own
 bounds. Returns as soon as the build is submitted; wait with
-`get` (`wait="ready"`).
+`get` (`wait="ready"`). A suspended organization or a project
+at its monthly budget refuses a new Dockerfile build, as in `build`.
 
 #### AsyncImagesService.pull
 
@@ -400,11 +438,26 @@ that already exists raises `ImageNameTakenError`; a reserved
 prefix (`img_`, `snap_`, `sbx_`, `vol_`, `fn_`) raises
 `ImageNameReservedError`.
 
+The image is then read again by the id the promotion answered with, so
+the result reports the image's current state (its regions included),
+as `get` does. The name is applied once the promotion succeeds;
+a failed read afterwards raises its error.
+
 #### AsyncImagesService.delete
 
 ```python
 async def delete(image_id: str, /) -> None
 ```
+
+Delete an image by id or name.
+
+While the only sandboxes still using the image are being deleted, the
+API refuses with 409 `SANDBOX_TRANSITION_IN_PROGRESS`, which this
+method retries for up to 30 seconds (honouring its retry hint), or, on
+an API that does not send that code for deletes yet, a plain
+`CONFLICT`. A plain `CONFLICT`, which is also the answer while a
+live sandbox still uses the image, raises `ConflictError` at
+once; right after deleting a sandbox, retry it after a moment.
 
 #### AsyncImagesService.list
 
@@ -424,10 +477,13 @@ Reads `GET /images/search` (every region, eventually consistent: an
 image you just created may be missing until the index catches up; `get`
 reads it at once) and, on a deployment without search, `GET /images`.
 
-`platform` picks the shared images Daytona publishes for every
-project: `"false"` (the server default) lists the project's own
-images, `"true"` lists only the non-deprecated platform images (the
-default one carries `default=True`), and `"any"` lists both.
+`platform` picks the shared images the platform publishes to every
+project of the deployment: `"false"` (the server default) lists the
+project's own images, `"true"` lists only the non-deprecated
+platform images (the default one, if the deployment has one, carries
+`default=True`), and `"any"` lists both. A deployment may publish
+no platform images, or no default: then create from an image you
+register with `pull` or `build`.
 
 #### AsyncImagesService.iter
 
@@ -771,7 +827,7 @@ BuildLogEvent = BuildLogStateEvent | BuildLogChunkEvent | BuildLogGapEvent | Bui
 ## BuildLogsCallback
 
 ```python
-BuildLogsCallback = Callable[[str], 'None | Awaitable[None]']
+BuildLogsCallback = Callable[[str], Optional[Awaitable[None]]]
 ```
 
 Receives decoded build output; may return an awaitable, awaited before the next event.
@@ -779,7 +835,7 @@ Receives decoded build output; may return an awaitable, awaited before the next 
 ## BuildLogEventCallback
 
 ```python
-BuildLogEventCallback = Callable[[BuildLogEvent], 'None | Awaitable[None]']
+BuildLogEventCallback = Callable[[BuildLogEvent], Optional[Awaitable[None]]]
 ```
 
 Receives each typed `BuildLogEvent`; may return an awaitable, awaited before the next event.
