@@ -16,7 +16,7 @@ Both axes run as **parallel sub-agents** so they don't pollute each other's cont
 
 ### 1. Pin the fixed point
 
-Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they didn't specify one, ask for it. For a branch of this fork the usual fixed point is `origin/main`; never `upstream/main`, which would put upstream's own changes since the last sync into the diff.
+Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main`, `HEAD~5`, etc.). If they gave a PR number, review that PR: fetch `refs/pull/<n>/head`, diff it rather than `HEAD`, and use `origin/<base.ref>` from `gh api repos/manabie-com/phoenix/pulls/<n>` as the fixed point. If they gave nothing, ask; when no one can answer (a scheduled or CI run), use `origin/main` and say so in the report. For a branch of this fork the usual fixed point is `origin/main`; never `upstream/main`, which would put upstream's own changes since the last sync into the diff.
 
 Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
 
@@ -30,7 +30,7 @@ Look for the originating spec, in this order:
 2. The PR body (`gh pr view --repo manabie-com/phoenix`), whose **What** section states the intended behavior, and any GitHub issue it resolves.
 3. A path the user passed as an argument.
 4. A spec file under `docs/`, `specs/`, or `.scratch/` matching the branch name or feature.
-5. If nothing is found, ask the user where the spec is. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
+5. If nothing is found, ask the user where the spec is; when no one can answer, review against the PR body alone and say so. If they say there isn't one, the **Spec** sub-agent will skip and report "no spec available".
 
 ### 3. Identify the standards sources
 
@@ -38,10 +38,10 @@ Search the repo for every file that documents how code should be written. In thi
 
 - `AGENTS.md` § Code Standards (`CLAUDE.md` imports it), plus any `CLAUDE.md` or `AGENTS.md` in the directories the diff touches;
 - `REVIEW.md`, for what counts as a finding and its severity;
-- `.claude/rules/fork-ownership.md`, which every line added to a file upstream also has must answer to (check with `git cat-file -e upstream/main:<path>`);
+- `.claude/rules/fork-ownership.md`, which every line added to a file upstream also has must answer to (check with `git cat-file -e upstream/main:<path>`). A fresh clone has no `upstream/main`, and a failed lookup must never count as fork-owned: first run `git rev-parse --verify -q upstream/main || git fetch https://github.com/Arize-ai/phoenix main:refs/remotes/upstream/main`, and if the ref still does not resolve, report fork ownership as not checked. This ref is only for ownership lookups; the diff stays against the fixed point from step 1;
 - the area skill for each area the diff touches, from the table in `AGENTS.md` § Area Skills (for example `.agents/skills/phoenix-server`, `phoenix-frontend`, `phoenix-design`, `phoenix-typescript`, `phoenix-docs`).
 
-Tooling already enforces the ruff and mypy settings in `pyproject.toml` and the ESLint and Prettier config under `js/`.
+Tooling already enforces the ruff and mypy settings in `pyproject.toml`, and the oxlint (`.oxlintrc.json` under `js/`) and oxfmt (`.oxfmtrc.jsonc`) config.
 
 On top of whatever the repo documents, the Standards axis always carries the **smell baseline** below: a fixed set of Fowler code smells (_Refactoring_, ch.3) that applies even when a repo documents nothing. Two rules bind it:
 
