@@ -38,6 +38,11 @@ from phoenix.server.api.helpers.span_media import MediaOffloadingBulkInserter
 from phoenix.server.types import DbSessionFactory
 from phoenix.trace.schemas import Span, SpanContext, SpanKind, SpanStatusCode
 from tests.unit.media_store_fixtures import isolated_media_store  # noqa: F401
+from tests.unit.server.api.helpers.span_message_fixtures import (
+    span_image_block,
+    span_message,
+    span_text_block,
+)
 
 PDF = b"%PDF-1.7\n" + bytes(range(256)) * 200  # 51,209 bytes: big enough to be offloaded
 PDF_SHA = hashlib.sha256(PDF).hexdigest()
@@ -48,7 +53,10 @@ PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=="
 )
 # A PNG padded past the size worth offloading, so a span can carry a second file.
-PNG_B64 = base64.b64encode(PNG + b"\x00" * 40_000).decode()
+BIG_PNG = PNG + b"\x00" * 40_000
+BIG_PNG_SHA = hashlib.sha256(BIG_PNG).hexdigest()
+PNG_B64 = base64.b64encode(BIG_PNG).decode()
+BIG_PNG_DATA_URL = f"data:image/png;base64,{PNG_B64}"
 
 _START = datetime(2026, 10, 1, tzinfo=timezone.utc)
 
@@ -138,13 +146,17 @@ async def ingest(db: DbSessionFactory, *spans: Span) -> None:
         await inserter.__aexit__()
 
 
-async def stored_input(db: DbSessionFactory, span_id: str) -> str:
+async def stored_attributes(db: DbSessionFactory, span_id: str) -> dict[str, Any]:
     async with db() as session:
-        attributes = await session.scalar(
+        attributes: Optional[dict[str, Any]] = await session.scalar(
             select(models.Span.attributes).where(models.Span.span_id == span_id)
         )
     assert attributes is not None, f"span {span_id} was not inserted"
-    value = attributes["input"]["value"]
+    return attributes
+
+
+async def stored_input(db: DbSessionFactory, span_id: str) -> str:
+    value = (await stored_attributes(db, span_id))["input"]["value"]
     assert isinstance(value, str)
     return value
 
@@ -208,14 +220,12 @@ class TestThePaperLeavesTheSpan:
 
     async def test_a_data_url_moves_too(self, db: DbSessionFactory) -> None:
         """The OpenAI shape, which is how ai-tutor's images arrive."""
-        big_png = PNG + b"\x00" * 40_000
-        data_url = f"data:image/png;base64,{base64.b64encode(big_png).decode()}"
         request = json.dumps(
             {
                 "messages": [
                     {
                         "role": "user",
-                        "content": [{"type": "image_url", "image_url": {"url": data_url}}],
+                        "content": [{"type": "image_url", "image_url": {"url": BIG_PNG_DATA_URL}}],
                     }
                 ]
             }
@@ -224,7 +234,7 @@ class TestThePaperLeavesTheSpan:
         url = json.loads(await stored_input(db, "a"))["messages"][0]["content"][0]["image_url"][
             "url"
         ]
-        assert url == f"phoenix://media/{hashlib.sha256(big_png).hexdigest()}"
+        assert url == f"phoenix://media/{BIG_PNG_SHA}"
 
     @pytest.mark.parametrize(
         "part",
@@ -710,7 +720,7 @@ class TestWorkerFailures:
         scans = 0
         upstream_candidates = span_media.SpanMediaOffloader.candidates
 
-        def counting(self: Any, span: Span) -> dict[str, str]:
+        def counting(self: Any, span: Span) -> dict[str, Any]:
             nonlocal scans
             scans += 1
             return upstream_candidates(self, span)
@@ -845,3 +855,87 @@ class TestBothSpellings:
         part = json.loads(await stored_input(db, "a"))["contents"][0]["parts"][0]
         assert part["inline_data"][MEDIA_URL_KEY] == PDF_URL
         assert part["inlineData"][MEDIA_URL_KEY] == PDF_URL
+
+
+def image_message(url: str) -> list[dict[str, Any]]:
+    return [span_message(span_text_block("Grade this drawing."), span_image_block(url))]
+
+
+def span_with_messages(span_id: str, key: str, messages: list[dict[str, Any]]) -> Span:
+    """A span whose ``llm.<key>`` holds ``messages``, beside a small ``input.value``."""
+    base = span(span_id, "{}")
+    return replace(base, attributes={**base.attributes, "llm": {key: messages}})
+
+
+async def stored_messages(db: DbSessionFactory, span_id: str, key: str) -> Any:
+    return (await stored_attributes(db, span_id))["llm"][key]
+
+
+def image_url_of(messages: Any) -> Any:
+    return messages[0]["message"]["contents"][1]["message_content"]["image"]["image"]["url"]
+
+
+@pytest.mark.parametrize("key", ["input_messages", "output_messages"])
+class TestMessageImages:
+    @pytest.mark.usefixtures("offload")
+    async def test_an_image_url_becomes_a_reference(self, db: DbSessionFactory, key: str) -> None:
+        await ingest(db, span_with_messages("a", key, image_message(BIG_PNG_DATA_URL)))
+        messages = await stored_messages(db, "a", key)
+        assert image_url_of(messages) == f"phoenix://media/{BIG_PNG_SHA}"
+        assert messages[0]["message"]["contents"][0] == span_text_block("Grade this drawing.")
+        assert await media_store().get(BIG_PNG_SHA) == BIG_PNG
+        row = await media_row(db, BIG_PNG_SHA)
+        assert row is not None and row.referenced_at is not None
+
+    @pytest.mark.usefixtures("offload")
+    async def test_a_small_image_url_is_left_alone(self, db: DbSessionFactory, key: str) -> None:
+        small = f"data:image/png;base64,{base64.b64encode(PNG).decode()}"
+        await ingest(db, span_with_messages("a", key, image_message(small)))
+        assert image_url_of(await stored_messages(db, "a", key)) == small
+
+    @pytest.mark.usefixtures("offload")
+    async def test_a_failing_store_keeps_the_image_inline(
+        self, db: DbSessionFactory, monkeypatch: pytest.MonkeyPatch, key: str
+    ) -> None:
+        monkeypatch.setattr(span_media, "put_media", _refusing_png)
+        await ingest(db, span_with_messages("a", key, image_message(BIG_PNG_DATA_URL)))
+        assert image_url_of(await stored_messages(db, "a", key)) == BIG_PNG_DATA_URL
+
+    async def test_off_unless_enabled(self, db: DbSessionFactory, key: str) -> None:
+        await ingest(db, span_with_messages("a", key, image_message(BIG_PNG_DATA_URL)))
+        assert image_url_of(await stored_messages(db, "a", key)) == BIG_PNG_DATA_URL
+        assert await media_row(db, BIG_PNG_SHA) is None
+
+    @pytest.mark.usefixtures("offload")
+    async def test_a_small_image_beside_a_large_one_moves_too(
+        self, db: DbSessionFactory, key: str
+    ) -> None:
+        small = f"data:image/png;base64,{base64.b64encode(PNG).decode()}"
+        messages = [span_message(span_image_block(BIG_PNG_DATA_URL), span_image_block(small))]
+        await ingest(db, span_with_messages("a", key, messages))
+        contents = (await stored_messages(db, "a", key))[0]["message"]["contents"]
+        assert [block["message_content"]["image"]["image"]["url"] for block in contents] == [
+            f"phoenix://media/{BIG_PNG_SHA}",
+            f"phoenix://media/{hashlib.sha256(PNG).hexdigest()}",
+        ]
+
+    @pytest.mark.usefixtures("offload")
+    async def test_images_large_only_together_move(self, db: DbSessionFactory, key: str) -> None:
+        url = f"data:image/png;base64,{base64.b64encode(PNG + bytes([1]) * 24_000).decode()}"
+        assert len(url) < span_media._MIN_CHARS
+        messages = [span_message(*(span_image_block(url) for _ in range(2)))]
+        await ingest(db, span_with_messages("a", key, messages))
+        contents = (await stored_messages(db, "a", key))[0]["message"]["contents"]
+        assert all(
+            block["message_content"]["image"]["image"]["url"].startswith("phoenix://media/")
+            for block in contents
+        )
+
+    @pytest.mark.usefixtures("offload")
+    async def test_a_data_url_typed_as_text_is_kept(self, db: DbSessionFactory, key: str) -> None:
+        pasted = f"data:image/png;base64,{base64.b64encode(PNG).decode()}"
+        messages = [span_message(span_text_block(pasted), span_image_block(BIG_PNG_DATA_URL))]
+        await ingest(db, span_with_messages("a", key, messages))
+        contents = (await stored_messages(db, "a", key))[0]["message"]["contents"]
+        assert contents[0] == span_text_block(pasted)
+        assert image_url_of([span_message(*contents)]) == f"phoenix://media/{BIG_PNG_SHA}"
