@@ -4,8 +4,8 @@ import {
   denormalizePlaygroundInstance,
   getVariablesMapFromInstances,
 } from "@phoenix/components/playground/playgroundInstanceUtils";
-import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import { withMediaVariables } from "@phoenix/components/playground/playgroundMedia";
+import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 
 /**
  * Get the variable values and keys from all instances in the playground, or

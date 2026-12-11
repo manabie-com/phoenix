@@ -15,6 +15,7 @@ import {
   TextField,
   View,
 } from "@phoenix/components";
+import { useDerivedPlaygroundVariables } from "@phoenix/components/playground/useDerivedPlaygroundVariables";
 import { usePlaygroundContext } from "@phoenix/contexts/PlaygroundContext";
 import type { MediaKind } from "@phoenix/schemas/mediaPartSchemas";
 import { selectPlaygroundInstanceMessage } from "@phoenix/store/playground/selectors";
@@ -22,8 +23,6 @@ import {
   makeFileVariablePart,
   makeImageVariablePart,
 } from "@phoenix/utils/mediaParts";
-
-import { useDerivedPlaygroundVariables } from "@phoenix/components/playground/useDerivedPlaygroundVariables";
 
 const KIND_COPY = {
   image: {

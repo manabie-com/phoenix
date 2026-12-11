@@ -22,6 +22,9 @@ import {
 import { CodeWrap, JSONEditor } from "@phoenix/components/code";
 import { fieldBaseCSS } from "@phoenix/components/core/field/styles";
 import { DragHandle } from "@phoenix/components/dnd";
+import { MessageMediaButtons } from "@phoenix/components/playground/media/MessageMediaButtons";
+import { PlaygroundMessageMedia } from "@phoenix/components/playground/media/PlaygroundMessageMedia";
+import { useMessageMedia } from "@phoenix/components/playground/media/useMessageMedia";
 import { createToolCallForProvider } from "@phoenix/components/playground/playgroundInstanceUtils";
 import {
   TemplateEditor,
@@ -39,9 +42,6 @@ import {
   selectPlaygroundInstanceMessage,
 } from "@phoenix/store/playground/selectors";
 import { assertUnreachable } from "@phoenix/typeUtils";
-import { MessageMediaButtons } from "@phoenix/components/playground/media/MessageMediaButtons";
-import { useMessageMedia } from "@phoenix/components/playground/media/useMessageMedia";
-import { PlaygroundMessageMedia } from "@phoenix/components/playground/media/PlaygroundMessageMedia";
 import { safelyStringifyJSON } from "@phoenix/utils/jsonUtils";
 
 import { ChatMessageToolCallsEditor } from "./ChatMessageToolCallsEditor";
