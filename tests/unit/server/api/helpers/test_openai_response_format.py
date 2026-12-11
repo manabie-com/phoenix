@@ -21,9 +21,9 @@ from phoenix.db.types.prompts import (
     PromptResponseFormatJSONSchema,
     PromptResponseFormatJSONSchemaDefinition,
 )
+from phoenix.server.api.helpers.chat_clients import OpenAIResponsesClient
 from phoenix.server.api.helpers.message_helpers import PlaygroundMessage, create_playground_message
 from phoenix.server.api.helpers.openai_response_format import default_openai_strict
-from phoenix.server.api.helpers.playground_clients import OpenAIResponsesClient
 from phoenix.server.api.types.ChatCompletionMessageRole import ChatCompletionMessageRole
 
 #: The shape `google-adk` records and `googleAdapter.ts` promotes: no

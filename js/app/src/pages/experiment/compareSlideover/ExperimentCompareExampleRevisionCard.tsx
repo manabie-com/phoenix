@@ -2,6 +2,7 @@ import { graphql, useLazyLoadQuery } from "react-relay";
 
 import { Card, CopyToClipboardButton } from "@phoenix/components";
 import { JSONBlock } from "@phoenix/components/code";
+import { ExampleMediaPreview } from "@phoenix/components/media/ExampleMediaPreview";
 
 import type { ExperimentCompareExampleRevisionCardQuery } from "./__generated__/ExperimentCompareExampleRevisionCardQuery.graphql";
 
@@ -50,6 +51,9 @@ export function ExperimentCompareExampleRevisionCard({
       subTitle="shared by all experiments"
       extra={<CopyToClipboardButton text={valueText} />}
     >
+      {field === "input" && (
+        <ExampleMediaPreview input={data.example.revision?.input} />
+      )}
       <JSONBlock value={valueText} />
     </Card>
   );

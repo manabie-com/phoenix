@@ -7,7 +7,7 @@
  */
 import type { ChatMessage } from "@phoenix/store/playground";
 
-import { orderedMessageContent } from "../playgroundMedia";
+import { orderedMessageContent } from "@phoenix/components/playground/playgroundMedia";
 import { withRawSpanInputMedia } from "../spanRawInputMessages";
 
 const PNG_A = "iVBORw0K";

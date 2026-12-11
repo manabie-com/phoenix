@@ -14,7 +14,7 @@
  * be handed, so the next correction applied to one half fails here rather than in a
  * replay.
  */
-import { spanMessageParts } from "../playgroundMedia";
+import { spanMessageParts } from "@phoenix/components/playground/playgroundMedia";
 import { rawSpanInputMessages } from "../spanRawInputMessages";
 
 /** The media type a `data:` URL declares in its header. */

@@ -4,10 +4,10 @@ import type {
   PlaygroundInstance,
 } from "@phoenix/store/playground";
 
-import { instanceToPromptVersion } from "../fetchPlaygroundPrompt";
-import { withMediaVariables } from "../playgroundMedia";
-import { getVariablesMapFromInstances } from "../playgroundUtils";
-import { promptTemplateToPlaygroundMessages } from "../promptConfigToPlaygroundInstance";
+import { instanceToPromptVersion } from "@phoenix/components/playground/fetchPlaygroundPrompt";
+import { withMediaVariables } from "@phoenix/components/playground/playgroundMedia";
+import { getVariablesMapFromInstances } from "@phoenix/components/playground/playgroundInstanceUtils";
+import { promptTemplateToPlaygroundMessages } from "@phoenix/components/playground/promptConfigToPlaygroundInstance";
 
 const PDF_URL = `phoenix://media/${"c".repeat(64)}`;
 const IMAGE_URL = `phoenix://media/${"a".repeat(64)}`;
@@ -17,6 +17,7 @@ function chatInstance(
 ): PlaygroundInstance {
   return {
     id: 1,
+    task: { type: "prompt" },
     template: { __type: "chat", messages },
     tools: [],
     toolChoice: null,
