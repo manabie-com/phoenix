@@ -31,7 +31,7 @@ Every job has a lifecycle status, surfaced as a badge in the experiments table:
 
 ## Starting a Background Experiment
 
-From the Playground, configure your prompt, model, and dataset as usual (see [Run Experiments](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments)) and click **Run**. The experiment immediately appears in the experiments table on the dataset page with a status badge reflecting its current job state.
+From the Playground, configure your prompt, model, and dataset as usual (see [Run experiments in the UI](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui)) and click **Run**. The experiment immediately appears in the experiments table on the dataset page with a status badge reflecting its current job state.
 
 ## Monitoring Running Experiments
 
@@ -74,3 +74,8 @@ With *Record* on, you can leave the Playground while an experiment is still runn
 If the Phoenix server restarts — or a replica crashes in a multi-replica deployment — any experiments that were running are automatically picked back up within a few minutes. No manual action is required.
 
 Recovery re-queries the database for incomplete runs and missing evaluations, so the experiment continues exactly where it left off.
+
+## Next steps
+
+- [Prompts](/docs/phoenix/prompt-engineering/overview-prompts): version, test, and improve the prompts of your application.
+- [Run experiments in the UI](/docs/phoenix/datasets-and-experiments/how-to-experiments/running-experiments-in-the-ui): filter, compare, and review the experiments on the dataset page.

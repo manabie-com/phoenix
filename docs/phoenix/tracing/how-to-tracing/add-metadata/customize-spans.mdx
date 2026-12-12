@@ -491,7 +491,7 @@ Supported Context Attributes include:
     // "tag.tags"    = '["tag_1","tag_2"]'
     ```
 
-    For prompt-template attributes (`llm.prompt_template.*`), set them directly on the LLM span using `semconv.LLMPromptTemplate` / `LLMPromptTemplateVersion` / `LLMPromptTemplateVariables` from `github.com/Arize-ai/openinference/go/openinference-semantic-conventions` — see [Prompt Templates](/docs/phoenix/tracing/how-to-tracing/add-metadata/instrumenting-prompt-templates-and-prompt-variables).
+    For prompt-template attributes (`llm.prompt_template.*`), set them directly on the LLM span using `semconv.LLMPromptTemplate` / `LLMPromptTemplateVersion` / `LLMPromptTemplateVariables` from `github.com/Arize-ai/openinference/go/openinference-semantic-conventions`.
 
   </Tab>
 
@@ -524,3 +524,8 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor, BatchSpanProcess
 
 tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint)))
 ```
+
+## Next steps
+
+- [Projects](/docs/phoenix/tracing/llm-traces/projects): see the attributes on each span.
+- [Filter traces](/docs/phoenix/tracing/how-to-tracing/filter-expressions): find spans by the metadata, tags, and user IDs that you set.

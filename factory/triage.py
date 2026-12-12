@@ -359,7 +359,11 @@ def normalize(*, repo: str, issue_number: int, snapshot: ThreadSnapshot) -> Opti
                 "system": NORMALIZE_PROMPT,
                 "mcp_servers": [{"type": "url", "name": "github", "url": GITHUB_MCP_SERVER_URL}],
                 "tools": [
-                    {"type": "agent_toolset_20260401", "default_config": {"enabled": False}},
+                    {
+                        "type": "agent_toolset_20260401",
+                        "default_config": {"enabled": False},
+                        "configs": [{"name": "read", "enabled": True}],
+                    },
                     {
                         "type": "mcp_toolset",
                         "mcp_server_name": "github",
@@ -471,7 +475,7 @@ def run_triage(*, repo: str, issue_number: int, sha: str, sender: str, factory_l
         kind="issue",
         snapshot=snapshot,
         additional_policy=ISSUE_ELIGIBILITY_POLICY,
-        log_details=False,
+        log_details=True,
     )
     if problem is not None:
         post_triage_comment(
