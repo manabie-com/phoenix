@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c55c6b381d0839503fc67449ef167c4b>>
+ * @generated SignedSource<<a20777161cd48f4677c099143123798c>>
  * @lightSyntaxTransform
  */
 
@@ -8,7 +8,7 @@
 // @ts-nocheck
 
 import { ReaderFragment } from 'relay-runtime';
-export type EvaluatorKind = "BUILTIN" | "CODE" | "LLM";
+export type EvaluatorKind = "BUILTIN" | "CODE" | "DECISION" | "LLM";
 export type OptimizationDirection = "MAXIMIZE" | "MINIMIZE" | "NONE";
 import { FragmentRefs } from "relay-runtime";
 export type EditLLMDatasetEvaluatorSlideover_evaluator$data = {

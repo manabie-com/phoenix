@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T13:08:43Z",
-  "models_sha256": "a66b381354acafaa01807d0a3f180eceb36633c9cfc415adb61e780f1c5796e6",
+  "generated_at": "2026-12-11T13:08:37Z",
+  "models_sha256": "8f7f894c2483fefbfa315ea7aedfa36105f2d966d5c1899870bc0bb54a62b721",
   "models": [
     {
       "name": "anthropic.claude-3-5-haiku-20241022-v1:0",
@@ -4275,6 +4275,33 @@
     {
       "name": "gemini-nano-banana-2.1",
       "name_pattern": "gemini-nano-banana-2\\.1",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1.5e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 7.5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1.5e-7,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        },
+        {
+          "base_rate": 0.00003,
+          "is_prompt": false,
+          "token_type": "image"
+        }
+      ]
+    },
+    {
+      "name": "gemini-nano-banana-3",
+      "name_pattern": "gemini-nano-banana-3",
       "source": "litellm",
       "token_prices": [
         {
@@ -13335,6 +13362,50 @@
       ]
     },
     {
+      "name": "gemini/gemini-transcribe-1",
+      "name_pattern": "gemini-transcribe-1",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 1.25e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 7.5e-6,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 1.25e-6,
+          "is_prompt": true,
+          "token_type": "audio"
+        }
+      ]
+    },
+    {
+      "name": "gemini/gemini-transcribe-live-1",
+      "name_pattern": "gemini-transcribe-live-1",
+      "source": "litellm",
+      "token_prices": [
+        {
+          "base_rate": 2.5e-6,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 0.000015,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 2.5e-6,
+          "is_prompt": true,
+          "token_type": "audio"
+        }
+      ]
+    },
+    {
       "name": "gemini/gemma-3-27b-it",
       "name_pattern": "gemma-3-27b-it",
       "source": "litellm",
@@ -13607,6 +13678,29 @@
             "threshold": 200000.0,
             "new_rate": 1.2e-8
           }
+        }
+      ]
+    },
+    {
+      "name": "meta/muse-ember-1.1",
+      "name_pattern": "muse-ember-1\\.1",
+      "source": "litellm",
+      "provider": "meta",
+      "token_prices": [
+        {
+          "base_rate": 0.0,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 0.0,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 0.0,
+          "is_prompt": true,
+          "token_type": "cache_read"
         }
       ]
     },
@@ -16350,6 +16444,29 @@
       ]
     },
     {
+      "name": "together_ai/deepseek-ai/DeepSeek-V4.1-Flash-1017-spot",
+      "name_pattern": "deepseek-ai/DeepSeek-V4\\.1-Flash-1017-spot",
+      "source": "litellm",
+      "provider": "together",
+      "token_prices": [
+        {
+          "base_rate": 2e-7,
+          "is_prompt": true,
+          "token_type": "input"
+        },
+        {
+          "base_rate": 8e-7,
+          "is_prompt": false,
+          "token_type": "output"
+        },
+        {
+          "base_rate": 4e-9,
+          "is_prompt": true,
+          "token_type": "cache_read"
+        }
+      ]
+    },
+    {
       "name": "together_ai/elorian-labs/glimpse-1.0",
       "name_pattern": "elorian-labs/glimpse-1\\.0",
       "source": "litellm",
@@ -17202,17 +17319,17 @@
       "provider": "together",
       "token_prices": [
         {
-          "base_rate": 1.4e-6,
+          "base_rate": 1.26e-6,
           "is_prompt": true,
           "token_type": "input"
         },
         {
-          "base_rate": 4.4e-6,
+          "base_rate": 3.96e-6,
           "is_prompt": false,
           "token_type": "output"
         },
         {
-          "base_rate": 2.6e-7,
+          "base_rate": 2.34e-7,
           "is_prompt": true,
           "token_type": "cache_read"
         }
