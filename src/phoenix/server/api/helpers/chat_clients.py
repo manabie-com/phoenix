@@ -1399,6 +1399,7 @@ class TogetherClient(OpenAICompatibleClient):
     provider_key=GenerativeProviderKey.ZAI,
     model_names=[
         PROVIDER_DEFAULT,
+        "glm-5.4",
         "glm-5.3",
         "glm-5.3-flash",
         "glm-5.2",
@@ -2030,6 +2031,7 @@ OPENAI_REASONING_MODELS = [
     provider_key=GenerativeProviderKey.OPENAI,
     model_names=[
         PROVIDER_DEFAULT,
+        "gpt-6.3-astra",
         "gpt-6.2-astra",
         "gpt-6.2-sol",
         "gpt-6.1-terra",
