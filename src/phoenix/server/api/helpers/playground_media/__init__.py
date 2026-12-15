@@ -8,7 +8,7 @@ those formats have nothing in common beyond needing the bytes and a media type.
 Keeping them apart means a change to how Anthropic takes a document cannot disturb
 how Bedrock does.
 
-The second is about living on a fork. `playground_clients` is where upstream lands
+The second is about living on a fork. `chat_clients` is where upstream lands
 new providers and models, so it changes constantly; media support is orthogonal to
 that work and would otherwise be interleaved through every one of those changes.
 Every path in this package is one upstream does not have, so none of it can

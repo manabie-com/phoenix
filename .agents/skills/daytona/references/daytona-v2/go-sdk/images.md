@@ -26,11 +26,11 @@ Images are used when many sandboxes need the same software, files, or configurat
 
 - **Configured sandboxes as templates.** A sandbox set up by hand or by an agent is captured, and new sandboxes start from its filesystem. The source sandbox keeps running during the capture. A named capture stays until you delete it.
 
-- **Private application images.** Images that a CI pipeline pushes to a private registry are imported with the project's registry credentials and boot in sandboxes. Pulling the same reference again under the same name, region, and CPU architecture returns the existing image, unless that pull failed. The API call returns once the pull is queued, and the SDKs and the CLI wait by default until the image is ready.
+- **Registry images.** Images that a CI pipeline pushes to a registry are pulled into the project and boot in sandboxes. Pulling the same reference again under the same name, region, and CPU architecture returns the existing image, unless that pull failed. The API call returns once the pull is queued, and the SDKs and the CLI wait by default until the image is ready.
 
 - **Environments written by agents.** An agent writes a Dockerfile, builds it, and boots sandboxes from the result, without access to your build infrastructure. The SDKs build the image and create the sandbox in one call. A failed build creates no sandbox.
 
-- **Evaluation and reinforcement learning (RL).** Each test case or episode starts in a new sandbox from the same image, so results do not depend on another run. An image holds no running processes or memory, so each run boots from the same files. Runs that need processes already running start from a snapshot instead, which saves memory and disk.
+- **Evaluation and reinforcement learning (RL).** Each test case or episode starts in a new sandbox from the same image, so results do not depend on another run. An image holds no running processes or memory, so each run boots from the same files.
 
 ## Create sandboxes from images
 
@@ -126,7 +126,7 @@ func main() {
 | `BuildTimeout` | Sets how long CreateFromBuild() waits for the build.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
 | `CPUArch` | Sets the CPU architecture of the build and the sandbox.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `daytona.CPUArchAMD64` or `daytona.CPUArchARM64` |
 | `IdleExpiry` | Sets how long the anonymous image can go without a sandbox create before deletion. The window starts when the image is created, so a window shorter than the build deletes the image before it is ready.<br />**Default:** the server maximum of 7 days<br />**Minimum:** `time.Second`<br />**Maximum:** the server maximum<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
-| `Region` | Sets the region of the build and the sandbox.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `Region` | Sets the region of the build and the sandbox.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
 | `Wait` | Sets how long the create waits for the sandbox to start.<br />**Default:** `time.Minute`<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.NoWait` for no wait, `daytona.WaitForever` for no limit |
 
 ### Linux base image
@@ -264,7 +264,7 @@ func main() {
 | `CPUArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `daytona.CPUArchAMD64` or `daytona.CPUArchARM64` |
 | `IdleExpiry` | Sets how long an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `time.Second`<br />**Maximum:** the server maximum<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
 | `Name` | Sets the image name. A repeat pull under the name returns the existing image only if it shares the region and CPU architecture and did not fail; after a failed pull, the name starts a new pull.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
-| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `"local"` for the default region |
+| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization, or `"local"` for the default region |
 | `Timeout` | Sets how long Pull() waits in total.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
 | `Wait` | Waits until the image is ready or failed.<br />**Default:** `true` |
 
@@ -320,7 +320,7 @@ func main() {
 | `CPUArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `daytona.CPUArchAMD64` or `daytona.CPUArchARM64` |
 | `IdleExpiry` | Sets how long an anonymous image can go without a sandbox create before deletion.<br />**Default:** the server maximum<br />**Minimum:** `time.Second`<br />**Maximum:** the server maximum<br />**Format:** a time.Duration in whole seconds<br />**Value:** `daytona.WaitForever` for the maximum |
 | `Name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
-| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `"local"` for the default region |
+| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `"local"` for the default region |
 | `Timeout` | Sets how long BuildAndWait waits for the image to be ready after the build is submitted. The build keeps running when it runs out.<br />**Default:** no limit<br />**Format:** a time.Duration<br />**Value:** `daytona.WaitForever` for no limit |
 
 ### Build context
@@ -449,7 +449,7 @@ curl 'https://api.daytona.com/images' \
 | `context_upload_id` | Sets the verified upload that the build uses.<br />**Format:** the upload ID that the declare request returned |
 | `dockerfile` | Sets the path of the Dockerfile inside the context, in the declare request.<br />**Default:** `"Dockerfile"` |
 | `name` | Sets the image name.<br />**Format:** 1 to 128 letters, digits, periods, underscores, and hyphens, not starting with a period or a reserved prefix: sbx_, vol_, fn_, img_, snap_, snap-, build-, refs, by-digest, prj-, or glb-, and not the names cache or search |
-| `region_id` | Sets the region of the upload in the declare and complete requests.<br />**Required** in the complete request<br />**Default:** in the declare request, the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `region_id` | Sets the region of the upload in the declare and complete requests.<br />**Required** in the complete request<br />**Default:** in the declare request, the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, or `eu-central-fra-1` |
 
 ### Build options
 
@@ -496,7 +496,7 @@ func main() {
 | **Parameter** | **Description** |
 | --- | --- |
 | `CPUArch` | Sets the CPU architecture of the image.<br />**Default:** the region's default architecture, or `amd64` if the region sets none<br />**Value:** `daytona.CPUArchAMD64` or `daytona.CPUArchARM64` |
-| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, or `"local"` for the default region |
+| `Region` | Sets the home region of the image.<br />**Default:** the project's default region, then the organization's, then the platform's<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or `"local"` for the default region |
 
 ### Declarative builds
 
@@ -847,6 +847,8 @@ func main() {
 | `status`          | `pending`, `building`, `ready`, or `failed`                                                                                                                                                     |
 | `error`           | Build failure reason; `null` unless `status` is `failed`                                                                                                                                        |
 | `source`          | The build source as submitted: a registry reference, a named image, or a Dockerfile context; `null` for captured images                                                                         |
+| `base_image`      | Base image reference of the final stage of the Dockerfile, as written in its `FROM`; `null` for an image not built from a Dockerfile |
+| `last_build`      | The newest [build](#list-builds) of the image, with its status and, for a failed build, its cause; `null` for an image not built from a Dockerfile |
 | `origin`          | How the image was created, such as `registry`, `dockerfile`, or `capture`                                                                                                                       |
 | `class`           | Sandbox class the image supports, such as `linux` or `macos`. The SDKs return it as `sandbox_class` (`sandboxClass` in TypeScript) |
 | `anonymous`       | `true` when the image has no name                                                                                                                                                               |
@@ -869,7 +871,7 @@ func main() {
 
 ##### Iterate over all images
 
-Iterate over all images to read every image in the project without handling page cursors. Iteration over a paginated list reads one page after another until no page remains.
+Iterate over all images to read every page of the list in one pass. Iteration over a paginated list reads one page after another until no page remains.
 
 **main.go:**
 
@@ -930,7 +932,7 @@ curl 'https://api.daytona.com/images/search?q=my-declared-image' \
 | `origin` | Filters by how the image was created.<br />**Format:** a comma-separated list<br />**Value:** `registry`, `dockerfile`, `capture`, `windows`, or `macos` |
 | `platform` | Returns the images of the project, of the platform, or both.<br />**Default:** `false`<br />**Value:** `false` for the project's, `true` for the platform's, or `any` for both |
 | `q` | Matches free text against the image name, or one image ID exactly. |
-| `region_ids` | Filters by home region, and a broader region such as `earth` matches every region inside it.<br />**Default:** every region<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, or `us-east-iad-1` |
+| `region_ids` | Filters by home region, and a broader region such as `earth` matches every region inside it.<br />**Default:** every region<br />**Format:** a comma-separated list of region IDs<br />**Value:** `earth`, `us`, `us-east`, `us-east-ash-1`, `us-east-bos-1`, `us-east-iad-1`, `us-east-iad-2`, `eu`, `eu-central`, `eu-central-fra-1`, or the ID of a [BYOC region](./bring-your-own-compute.md) of the organization |
 | `sandbox_id` | Filters by the sandbox that the image was captured from.<br />**Format:** a sandbox ID |
 | `sort` | Sets the sort field.<br />**Default:** `created_at`<br />**Value:** `created_at`, `updated_at`, `name`, or `bytes` |
 | `status` | Filters by build status.<br />**Format:** a comma-separated list<br />**Value:** `pending`, `building`, `ready`, or `failed` |
@@ -1050,7 +1052,7 @@ curl 'https://api.daytona.com/images/{imageId}?wait=ready&timeout_ms=60000' \
 
 ### Delete images
 
-Delete an image to remove it from the project. Deletion removes a resource permanently, together with any data stored only in that resource.
+Delete an image to remove it from the project. Deletion removes a resource permanently, together with the data stored only in it.
 
 1. Go to [Daytona Images ↗](https://app.daytona.com/dashboard/images)
 2. Open the actions menu of the image
@@ -1247,18 +1249,44 @@ func main() {
 
 List builds to see each run of the Dockerfile of an image and how it ended. A build turns a Dockerfile into the layers of an image, so an image built more than once keeps a history of its builds.
 
-**API:**
+**main.go:**
 
-```bash
-curl 'https://api.daytona.com/images/{imageId}/builds?limit=20' \
-  --header 'Authorization: Bearer YOUR_API_KEY'
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"go.daytona.com/sdk/v2"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := daytona.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer client.Close()
+
+	page, err := client.Images().ListBuilds(ctx, "{imageId}", &daytona.ListImageBuildsOptions{
+		Limit: 20,
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, build := range page.Items {
+		fmt.Println(build.ID, build.Status, build.Cause)
+	}
+}
 ```
 
-| **Field** | **Description** |
+| **Parameter** | **Description** |
 | --- | --- |
-| `limit` | Sets how many builds the page holds.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
-| `cursor` | Continues the list after the last build of a previous page.<br />**Format:** the `next_cursor` of a previous page |
-| `id_only` | Resolves the image only by its ID, without falling back to a name. |
+| `image` | Identifies the image.<br />**Required**<br />**Format:** an image ID or name |
+| `Cursor` | Continues the list after the last build of a previous page.<br />**Format:** the NextCursor of a previous page |
+| `Limit` | Sets how many builds the page holds.<br />**Default:** `100`<br />**Minimum:** `1`<br />**Maximum:** `200` |
 
 ## Permissions
 
