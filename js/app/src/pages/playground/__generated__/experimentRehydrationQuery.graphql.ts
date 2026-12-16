@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<c391c9dd38d477a7c37dc7158634f046>>
+ * @generated SignedSource<<26a8793599f2efaedd29b08214c11fff>>
  * @lightSyntaxTransform
  */
 
@@ -247,9 +247,16 @@ v4 = {
   "selections": (v3/*:: as any*/),
   "storageKey": null
 },
-v5 = {
+v5 = [
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 1000
+  }
+],
+v6 = {
   "alias": null,
-  "args": null,
+  "args": (v5/*:: as any*/),
   "concreteType": "DatasetSplitConnection",
   "kind": "LinkedField",
   "name": "datasetSplits",
@@ -277,18 +284,18 @@ v5 = {
       "storageKey": null
     }
   ],
-  "storageKey": null
+  "storageKey": "datasetSplits(first:1000)"
 },
-v6 = {
+v7 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "maxConcurrency",
   "storageKey": null
 },
-v7 = {
+v8 = {
   "alias": null,
-  "args": null,
+  "args": (v5/*:: as any*/),
   "concreteType": "DatasetEvaluatorConnection",
   "kind": "LinkedField",
   "name": "datasetEvaluators",
@@ -316,72 +323,72 @@ v7 = {
       "storageKey": null
     }
   ],
-  "storageKey": null
+  "storageKey": "datasetEvaluators(first:1000)"
 },
-v8 = {
+v9 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "__typename",
   "storageKey": null
 },
-v9 = {
+v10 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "modelProvider",
   "storageKey": null
 },
-v10 = {
+v11 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "modelName",
   "storageKey": null
 },
-v11 = {
+v12 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "baseUrl",
   "storageKey": null
 },
-v12 = {
+v13 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "name",
   "storageKey": null
 },
-v13 = [
+v14 = [
   (v2/*:: as any*/),
-  (v12/*:: as any*/)
+  (v13/*:: as any*/)
 ],
-v14 = {
+v15 = {
   "alias": null,
   "args": null,
   "concreteType": "GenerativeModelCustomProvider",
   "kind": "LinkedField",
   "name": "customProvider",
   "plural": false,
-  "selections": (v13/*:: as any*/),
-  "storageKey": null
-},
-v15 = {
-  "alias": null,
-  "args": null,
-  "kind": "ScalarField",
-  "name": "templateVariablesPath",
+  "selections": (v14/*:: as any*/),
   "storageKey": null
 },
 v16 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
+  "name": "templateVariablesPath",
+  "storageKey": null
+},
+v17 = {
+  "alias": null,
+  "args": null,
+  "kind": "ScalarField",
   "name": "templateFormat",
   "storageKey": null
 },
-v17 = [
+v18 = [
   {
     "alias": null,
     "args": null,
@@ -390,28 +397,28 @@ v17 = [
     "storageKey": null
   }
 ],
-v18 = {
+v19 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "instructions",
   "storageKey": null
 },
-v19 = {
+v20 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "description",
   "storageKey": null
 },
-v20 = {
+v21 = {
   "kind": "InlineFragment",
   "selections": [
-    (v9/*:: as any*/),
     (v10/*:: as any*/),
     (v11/*:: as any*/),
-    (v14/*:: as any*/),
+    (v12/*:: as any*/),
     (v15/*:: as any*/),
+    (v16/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -428,13 +435,13 @@ v20 = {
           "kind": "LinkedField",
           "name": "decision",
           "plural": false,
-          "selections": (v13/*:: as any*/),
+          "selections": (v14/*:: as any*/),
           "storageKey": null
         }
       ],
       "storageKey": null
     },
-    (v16/*:: as any*/),
+    (v17/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -443,10 +450,10 @@ v20 = {
       "name": "state",
       "plural": false,
       "selections": [
-        (v8/*:: as any*/),
+        (v9/*:: as any*/),
         {
           "kind": "InlineFragment",
-          "selections": (v17/*:: as any*/),
+          "selections": (v18/*:: as any*/),
           "type": "DecisionTextState",
           "abstractKey": null
         },
@@ -475,12 +482,12 @@ v20 = {
       "name": "questions",
       "plural": true,
       "selections": [
-        (v8/*:: as any*/),
+        (v9/*:: as any*/),
         {
           "kind": "InlineFragment",
           "selections": [
-            (v12/*:: as any*/),
-            (v18/*:: as any*/),
+            (v13/*:: as any*/),
+            (v19/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -513,8 +520,8 @@ v20 = {
         {
           "kind": "InlineFragment",
           "selections": [
-            (v12/*:: as any*/),
-            (v18/*:: as any*/),
+            (v13/*:: as any*/),
+            (v19/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -530,7 +537,7 @@ v20 = {
                   "name": "value",
                   "storageKey": null
                 },
-                (v19/*:: as any*/)
+                (v20/*:: as any*/)
               ],
               "storageKey": null
             }
@@ -541,8 +548,8 @@ v20 = {
         {
           "kind": "InlineFragment",
           "selections": [
-            (v12/*:: as any*/),
-            (v18/*:: as any*/),
+            (v13/*:: as any*/),
+            (v19/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -558,7 +565,7 @@ v20 = {
                   "name": "label",
                   "storageKey": null
                 },
-                (v19/*:: as any*/)
+                (v20/*:: as any*/)
               ],
               "storageKey": null
             }
@@ -573,21 +580,21 @@ v20 = {
   "type": "DecisionTaskConfig",
   "abstractKey": null
 },
-v21 = {
+v22 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "templateType",
   "storageKey": null
 },
-v22 = {
+v23 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "role",
   "storageKey": null
 },
-v23 = {
+v24 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -597,15 +604,15 @@ v23 = {
       "kind": "LinkedField",
       "name": "text",
       "plural": false,
-      "selections": (v17/*:: as any*/),
+      "selections": (v18/*:: as any*/),
       "storageKey": null
     }
   ],
   "type": "TextContentPart",
   "abstractKey": null
 },
-v24 = [
-  (v8/*:: as any*/),
+v25 = [
+  (v9/*:: as any*/),
   {
     "kind": "InlineFragment",
     "selections": [
@@ -642,7 +649,7 @@ v24 = [
     "abstractKey": null
   }
 ],
-v25 = {
+v26 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -652,14 +659,14 @@ v25 = {
       "kind": "LinkedField",
       "name": "image",
       "plural": false,
-      "selections": (v24/*:: as any*/),
+      "selections": (v25/*:: as any*/),
       "storageKey": null
     }
   ],
   "type": "ImageContentPart",
   "abstractKey": null
 },
-v26 = {
+v27 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -669,21 +676,21 @@ v26 = {
       "kind": "LinkedField",
       "name": "file",
       "plural": false,
-      "selections": (v24/*:: as any*/),
+      "selections": (v25/*:: as any*/),
       "storageKey": null
     }
   ],
   "type": "FileContentPart",
   "abstractKey": null
 },
-v27 = {
+v28 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "toolCallId",
   "storageKey": null
 },
-v28 = {
+v29 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -694,7 +701,7 @@ v28 = {
       "name": "toolCall",
       "plural": false,
       "selections": [
-        (v27/*:: as any*/),
+        (v28/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -703,7 +710,7 @@ v28 = {
           "name": "toolCall",
           "plural": false,
           "selections": [
-            (v12/*:: as any*/),
+            (v13/*:: as any*/),
             {
               "alias": null,
               "args": null,
@@ -721,7 +728,7 @@ v28 = {
   "type": "ToolCallContentPart",
   "abstractKey": null
 },
-v29 = {
+v30 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -732,7 +739,7 @@ v29 = {
       "name": "toolResult",
       "plural": false,
       "selections": [
-        (v27/*:: as any*/),
+        (v28/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -747,14 +754,14 @@ v29 = {
   "type": "ToolResultContentPart",
   "abstractKey": null
 },
-v30 = {
+v31 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "strict",
   "storageKey": null
 },
-v31 = {
+v32 = {
   "alias": null,
   "args": null,
   "concreteType": "PromptTools",
@@ -770,7 +777,7 @@ v31 = {
       "name": "tools",
       "plural": true,
       "selections": [
-        (v8/*:: as any*/),
+        (v9/*:: as any*/),
         {
           "kind": "InlineFragment",
           "selections": [
@@ -782,8 +789,8 @@ v31 = {
               "name": "function",
               "plural": false,
               "selections": [
-                (v12/*:: as any*/),
-                (v19/*:: as any*/),
+                (v13/*:: as any*/),
+                (v20/*:: as any*/),
                 {
                   "alias": null,
                   "args": null,
@@ -791,7 +798,7 @@ v31 = {
                   "name": "parameters",
                   "storageKey": null
                 },
-                (v30/*:: as any*/)
+                (v31/*:: as any*/)
               ],
               "storageKey": null
             }
@@ -851,7 +858,7 @@ v31 = {
   ],
   "storageKey": null
 },
-v32 = {
+v33 = {
   "alias": null,
   "args": null,
   "concreteType": "PromptResponseFormatJSONSchema",
@@ -867,8 +874,8 @@ v32 = {
       "name": "jsonSchema",
       "plural": false,
       "selections": [
-        (v12/*:: as any*/),
-        (v19/*:: as any*/),
+        (v13/*:: as any*/),
+        (v20/*:: as any*/),
         {
           "alias": null,
           "args": null,
@@ -876,52 +883,52 @@ v32 = {
           "name": "schema",
           "storageKey": null
         },
-        (v30/*:: as any*/)
+        (v31/*:: as any*/)
       ],
       "storageKey": null
     }
   ],
   "storageKey": null
 },
-v33 = {
+v34 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "temperature",
   "storageKey": null
 },
-v34 = {
+v35 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "frequencyPenalty",
   "storageKey": null
 },
-v35 = {
+v36 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "presencePenalty",
   "storageKey": null
 },
-v36 = {
+v37 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "topP",
   "storageKey": null
 },
-v37 = {
+v38 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "extraBody",
   "storageKey": null
 },
-v38 = {
+v39 = {
   "kind": "InlineFragment",
   "selections": [
-    (v33/*:: as any*/),
+    (v34/*:: as any*/),
     {
       "alias": "openaiMaxTokens",
       "args": null,
@@ -936,9 +943,9 @@ v38 = {
       "name": "maxCompletionTokens",
       "storageKey": null
     },
-    (v34/*:: as any*/),
     (v35/*:: as any*/),
     (v36/*:: as any*/),
+    (v37/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -960,19 +967,19 @@ v38 = {
       "name": "reasoningEffort",
       "storageKey": null
     },
-    (v37/*:: as any*/)
+    (v38/*:: as any*/)
   ],
   "type": "PromptOpenAIInvocationParameters",
   "abstractKey": null
 },
-v39 = {
+v40 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "stopSequences",
   "storageKey": null
 },
-v40 = {
+v41 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -982,9 +989,9 @@ v40 = {
       "name": "maxTokens",
       "storageKey": null
     },
-    (v33/*:: as any*/),
-    (v36/*:: as any*/),
-    (v39/*:: as any*/),
+    (v34/*:: as any*/),
+    (v37/*:: as any*/),
+    (v40/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -1011,7 +1018,7 @@ v40 = {
       "name": "thinking",
       "plural": false,
       "selections": [
-        (v8/*:: as any*/),
+        (v9/*:: as any*/),
         {
           "kind": "InlineFragment",
           "selections": [
@@ -1064,15 +1071,15 @@ v40 = {
       ],
       "storageKey": null
     },
-    (v37/*:: as any*/)
+    (v38/*:: as any*/)
   ],
   "type": "PromptAnthropicInvocationParameters",
   "abstractKey": null
 },
-v41 = {
+v42 = {
   "kind": "InlineFragment",
   "selections": [
-    (v33/*:: as any*/),
+    (v34/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -1080,10 +1087,10 @@ v41 = {
       "name": "maxOutputTokens",
       "storageKey": null
     },
-    (v39/*:: as any*/),
-    (v35/*:: as any*/),
-    (v34/*:: as any*/),
+    (v40/*:: as any*/),
     (v36/*:: as any*/),
+    (v35/*:: as any*/),
+    (v37/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -1127,7 +1134,7 @@ v41 = {
   "type": "PromptGoogleInvocationParameters",
   "abstractKey": null
 },
-v42 = {
+v43 = {
   "kind": "InlineFragment",
   "selections": [
     {
@@ -1137,24 +1144,24 @@ v42 = {
       "name": "maxTokens",
       "storageKey": null
     },
-    (v33/*:: as any*/),
-    (v36/*:: as any*/),
-    (v39/*:: as any*/)
+    (v34/*:: as any*/),
+    (v37/*:: as any*/),
+    (v40/*:: as any*/)
   ],
   "type": "PromptAwsInvocationParameters",
   "abstractKey": null
 },
-v43 = {
+v44 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "openaiApiType",
   "storageKey": null
 },
-v44 = [
-  (v11/*:: as any*/)
+v45 = [
+  (v12/*:: as any*/)
 ],
-v45 = {
+v46 = {
   "alias": null,
   "args": null,
   "concreteType": null,
@@ -1162,12 +1169,12 @@ v45 = {
   "name": "connection",
   "plural": false,
   "selections": [
-    (v8/*:: as any*/),
+    (v9/*:: as any*/),
     {
       "kind": "InlineFragment",
       "selections": [
-        (v11/*:: as any*/),
-        (v43/*:: as any*/)
+        (v12/*:: as any*/),
+        (v44/*:: as any*/)
       ],
       "type": "OpenAIConnectionConfig",
       "abstractKey": null
@@ -1182,14 +1189,14 @@ v45 = {
           "name": "azureEndpoint",
           "storageKey": null
         },
-        (v43/*:: as any*/)
+        (v44/*:: as any*/)
       ],
       "type": "AzureOpenAIConnectionConfig",
       "abstractKey": null
     },
     {
       "kind": "InlineFragment",
-      "selections": (v44/*:: as any*/),
+      "selections": (v45/*:: as any*/),
       "type": "AnthropicConnectionConfig",
       "abstractKey": null
     },
@@ -1216,14 +1223,14 @@ v45 = {
     },
     {
       "kind": "InlineFragment",
-      "selections": (v44/*:: as any*/),
+      "selections": (v45/*:: as any*/),
       "type": "GoogleGenAIConnectionConfig",
       "abstractKey": null
     }
   ],
   "storageKey": null
 },
-v46 = {
+v47 = {
   "alias": null,
   "args": null,
   "concreteType": "PlaygroundConfig",
@@ -1231,7 +1238,7 @@ v46 = {
   "name": "playgroundConfig",
   "plural": false,
   "selections": [
-    (v15/*:: as any*/),
+    (v16/*:: as any*/),
     {
       "alias": null,
       "args": null,
@@ -1242,7 +1249,7 @@ v46 = {
   ],
   "storageKey": null
 },
-v47 = {
+v48 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
@@ -1268,7 +1275,7 @@ return {
             "kind": "InlineFragment",
             "selections": [
               (v4/*:: as any*/),
-              (v5/*:: as any*/),
+              (v6/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -1277,8 +1284,8 @@ return {
                 "name": "job",
                 "plural": false,
                 "selections": [
-                  (v6/*:: as any*/),
                   (v7/*:: as any*/),
+                  (v8/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -1287,8 +1294,8 @@ return {
                     "name": "taskConfig",
                     "plural": false,
                     "selections": [
-                      (v8/*:: as any*/),
-                      (v20/*:: as any*/),
+                      (v9/*:: as any*/),
+                      (v21/*:: as any*/),
                       {
                         "kind": "InlineFragment",
                         "selections": [
@@ -1300,8 +1307,8 @@ return {
                             "name": "prompt",
                             "plural": false,
                             "selections": [
-                              (v21/*:: as any*/),
-                              (v16/*:: as any*/),
+                              (v22/*:: as any*/),
+                              (v17/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -1310,7 +1317,7 @@ return {
                                 "name": "template",
                                 "plural": false,
                                 "selections": [
-                                  (v8/*:: as any*/),
+                                  (v9/*:: as any*/),
                                   {
                                     "kind": "InlineFragment",
                                     "selections": [
@@ -1322,7 +1329,7 @@ return {
                                         "name": "messages",
                                         "plural": true,
                                         "selections": [
-                                          (v22/*:: as any*/),
+                                          (v23/*:: as any*/),
                                           {
                                             "alias": null,
                                             "args": null,
@@ -1331,20 +1338,20 @@ return {
                                             "name": "content",
                                             "plural": true,
                                             "selections": [
-                                              (v8/*:: as any*/),
-                                              (v23/*:: as any*/),
+                                              (v9/*:: as any*/),
+                                              (v24/*:: as any*/),
                                               {
                                                 "kind": "InlineDataFragmentSpread",
                                                 "name": "mediaContentPartFragment",
                                                 "selections": [
-                                                  (v25/*:: as any*/),
-                                                  (v26/*:: as any*/)
+                                                  (v26/*:: as any*/),
+                                                  (v27/*:: as any*/)
                                                 ],
                                                 "args": null,
                                                 "argumentDefinitions": []
                                               },
-                                              (v28/*:: as any*/),
-                                              (v29/*:: as any*/)
+                                              (v29/*:: as any*/),
+                                              (v30/*:: as any*/)
                                             ],
                                             "storageKey": null
                                           }
@@ -1358,8 +1365,8 @@ return {
                                 ],
                                 "storageKey": null
                               },
-                              (v31/*:: as any*/),
                               (v32/*:: as any*/),
+                              (v33/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -1372,11 +1379,11 @@ return {
                                     "kind": "InlineDataFragmentSpread",
                                     "name": "PromptInvocationParametersReadableFragment",
                                     "selections": [
-                                      (v8/*:: as any*/),
-                                      (v38/*:: as any*/),
-                                      (v40/*:: as any*/),
+                                      (v9/*:: as any*/),
+                                      (v39/*:: as any*/),
                                       (v41/*:: as any*/),
-                                      (v42/*:: as any*/)
+                                      (v42/*:: as any*/),
+                                      (v43/*:: as any*/)
                                     ],
                                     "args": null,
                                     "argumentDefinitions": []
@@ -1384,15 +1391,15 @@ return {
                                 ],
                                 "storageKey": null
                               },
-                              (v9/*:: as any*/),
-                              (v10/*:: as any*/)
+                              (v10/*:: as any*/),
+                              (v11/*:: as any*/)
                             ],
                             "storageKey": null
                           },
-                          (v45/*:: as any*/),
-                          (v14/*:: as any*/),
                           (v46/*:: as any*/),
-                          (v47/*:: as any*/)
+                          (v15/*:: as any*/),
+                          (v47/*:: as any*/),
+                          (v48/*:: as any*/)
                         ],
                         "type": "PromptTaskConfig",
                         "abstractKey": null
@@ -1428,12 +1435,12 @@ return {
         "name": "node",
         "plural": false,
         "selections": [
-          (v8/*:: as any*/),
+          (v9/*:: as any*/),
           {
             "kind": "InlineFragment",
             "selections": [
               (v4/*:: as any*/),
-              (v5/*:: as any*/),
+              (v6/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -1442,8 +1449,8 @@ return {
                 "name": "job",
                 "plural": false,
                 "selections": [
-                  (v6/*:: as any*/),
                   (v7/*:: as any*/),
+                  (v8/*:: as any*/),
                   {
                     "alias": null,
                     "args": null,
@@ -1452,8 +1459,8 @@ return {
                     "name": "taskConfig",
                     "plural": false,
                     "selections": [
-                      (v8/*:: as any*/),
-                      (v20/*:: as any*/),
+                      (v9/*:: as any*/),
+                      (v21/*:: as any*/),
                       {
                         "kind": "InlineFragment",
                         "selections": [
@@ -1465,8 +1472,8 @@ return {
                             "name": "prompt",
                             "plural": false,
                             "selections": [
-                              (v21/*:: as any*/),
-                              (v16/*:: as any*/),
+                              (v22/*:: as any*/),
+                              (v17/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -1475,7 +1482,7 @@ return {
                                 "name": "template",
                                 "plural": false,
                                 "selections": [
-                                  (v8/*:: as any*/),
+                                  (v9/*:: as any*/),
                                   {
                                     "kind": "InlineFragment",
                                     "selections": [
@@ -1487,7 +1494,7 @@ return {
                                         "name": "messages",
                                         "plural": true,
                                         "selections": [
-                                          (v22/*:: as any*/),
+                                          (v23/*:: as any*/),
                                           {
                                             "alias": null,
                                             "args": null,
@@ -1496,16 +1503,16 @@ return {
                                             "name": "content",
                                             "plural": true,
                                             "selections": [
-                                              (v8/*:: as any*/),
-                                              (v23/*:: as any*/),
+                                              (v9/*:: as any*/),
+                                              (v24/*:: as any*/),
                                               {
                                                 "kind": "TypeDiscriminator",
                                                 "abstractKey": "__isContentPart"
                                               },
-                                              (v25/*:: as any*/),
                                               (v26/*:: as any*/),
-                                              (v28/*:: as any*/),
-                                              (v29/*:: as any*/)
+                                              (v27/*:: as any*/),
+                                              (v29/*:: as any*/),
+                                              (v30/*:: as any*/)
                                             ],
                                             "storageKey": null
                                           }
@@ -1519,8 +1526,8 @@ return {
                                 ],
                                 "storageKey": null
                               },
-                              (v31/*:: as any*/),
                               (v32/*:: as any*/),
+                              (v33/*:: as any*/),
                               {
                                 "alias": null,
                                 "args": null,
@@ -1529,27 +1536,27 @@ return {
                                 "name": "invocationParameters",
                                 "plural": false,
                                 "selections": [
-                                  (v8/*:: as any*/),
+                                  (v9/*:: as any*/),
                                   {
                                     "kind": "TypeDiscriminator",
                                     "abstractKey": "__isPromptInvocationParameters"
                                   },
-                                  (v38/*:: as any*/),
-                                  (v40/*:: as any*/),
+                                  (v39/*:: as any*/),
                                   (v41/*:: as any*/),
-                                  (v42/*:: as any*/)
+                                  (v42/*:: as any*/),
+                                  (v43/*:: as any*/)
                                 ],
                                 "storageKey": null
                               },
-                              (v9/*:: as any*/),
-                              (v10/*:: as any*/)
+                              (v10/*:: as any*/),
+                              (v11/*:: as any*/)
                             ],
                             "storageKey": null
                           },
-                          (v45/*:: as any*/),
-                          (v14/*:: as any*/),
                           (v46/*:: as any*/),
-                          (v47/*:: as any*/)
+                          (v15/*:: as any*/),
+                          (v47/*:: as any*/),
+                          (v48/*:: as any*/)
                         ],
                         "type": "PromptTaskConfig",
                         "abstractKey": null
@@ -1578,16 +1585,16 @@ return {
     ]
   },
   "params": {
-    "cacheID": "175ea3f5c0aa76deebfd208c9bb4e607",
+    "cacheID": "2cbd0b88d70cfa652bb2d59a69d59c01",
     "id": null,
     "metadata": {},
     "name": "experimentRehydrationQuery",
     "operationKind": "query",
-    "text": "query experimentRehydrationQuery(\n  $experimentId: ID!\n) {\n  node(id: $experimentId) {\n    __typename\n    ... on Experiment {\n      dataset {\n        id\n      }\n      datasetSplits {\n        edges {\n          node {\n            id\n          }\n        }\n      }\n      job {\n        maxConcurrency\n        datasetEvaluators {\n          edges {\n            node {\n              id\n            }\n          }\n        }\n        taskConfig {\n          __typename\n          ... on DecisionTaskConfig {\n            modelProvider\n            modelName\n            baseUrl\n            customProvider {\n              id\n              name\n            }\n            templateVariablesPath\n            decisionVersion {\n              id\n              decision {\n                id\n                name\n              }\n            }\n            templateFormat\n            state {\n              __typename\n              ... on DecisionTextState {\n                text\n              }\n              ... on DecisionJsonState {\n                json\n              }\n            }\n            questions {\n              __typename\n              ... on DecisionPredicateQuestion {\n                name\n                instructions\n                criteria {\n                  true\n                  false\n                }\n              }\n              ... on DecisionChoiceQuestion {\n                name\n                instructions\n                choices {\n                  value\n                  description\n                }\n              }\n              ... on DecisionScaleQuestion {\n                name\n                instructions\n                levels {\n                  label\n                  description\n                }\n              }\n            }\n          }\n          ... on PromptTaskConfig {\n            prompt {\n              templateType\n              templateFormat\n              template {\n                __typename\n                ... on PromptChatTemplate {\n                  messages {\n                    role\n                    content {\n                      __typename\n                      ... on TextContentPart {\n                        text {\n                          text\n                        }\n                      }\n                      ...mediaContentPartFragment\n                      ... on ToolCallContentPart {\n                        toolCall {\n                          toolCallId\n                          toolCall {\n                            name\n                            arguments\n                          }\n                        }\n                      }\n                      ... on ToolResultContentPart {\n                        toolResult {\n                          toolCallId\n                          result\n                        }\n                      }\n                    }\n                  }\n                }\n              }\n              tools {\n                tools {\n                  __typename\n                  ... on PromptToolFunction {\n                    function {\n                      name\n                      description\n                      parameters\n                      strict\n                    }\n                  }\n                  ... on PromptToolRaw {\n                    raw\n                  }\n                }\n                toolChoice {\n                  type\n                  functionName\n                }\n                disableParallelToolCalls\n              }\n              responseFormat {\n                jsonSchema {\n                  name\n                  description\n                  schema\n                  strict\n                }\n              }\n              invocationParameters {\n                __typename\n                ...PromptInvocationParametersReadableFragment\n              }\n              modelProvider\n              modelName\n            }\n            connection {\n              __typename\n              ... on OpenAIConnectionConfig {\n                baseUrl\n                openaiApiType\n              }\n              ... on AzureOpenAIConnectionConfig {\n                azureEndpoint\n                openaiApiType\n              }\n              ... on AnthropicConnectionConfig {\n                baseUrl\n              }\n              ... on AWSBedrockConnectionConfig {\n                regionName\n                endpointUrl\n              }\n              ... on GoogleGenAIConnectionConfig {\n                baseUrl\n              }\n            }\n            customProvider {\n              id\n              name\n            }\n            playgroundConfig {\n              templateVariablesPath\n              appendedMessagesPath\n            }\n            streamModelOutput\n          }\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        id\n      }\n    }\n    id\n  }\n}\n\nfragment PromptInvocationParametersReadableFragment on PromptInvocationParameters {\n  __isPromptInvocationParameters: __typename\n  __typename\n  ... on PromptOpenAIInvocationParameters {\n    temperature\n    openaiMaxTokens: maxTokens\n    maxCompletionTokens\n    frequencyPenalty\n    presencePenalty\n    topP\n    seed\n    stop\n    reasoningEffort\n    extraBody\n  }\n  ... on PromptAnthropicInvocationParameters {\n    anthropicMaxTokens: maxTokens\n    temperature\n    topP\n    stopSequences\n    outputConfig {\n      effort\n    }\n    thinking {\n      __typename\n      ... on PromptAnthropicThinkingDisabled {\n        disabled\n      }\n      ... on PromptAnthropicThinkingEnabled {\n        budgetTokens\n        enabledDisplay: display\n      }\n      ... on PromptAnthropicThinkingAdaptive {\n        adaptiveDisplay: display\n      }\n    }\n    extraBody\n  }\n  ... on PromptGoogleInvocationParameters {\n    temperature\n    maxOutputTokens\n    stopSequences\n    presencePenalty\n    frequencyPenalty\n    topP\n    topK\n    thinkingConfig {\n      thinkingBudget\n      thinkingLevel\n      includeThoughts\n    }\n  }\n  ... on PromptAwsInvocationParameters {\n    awsMaxTokens: maxTokens\n    temperature\n    topP\n    stopSequences\n  }\n}\n\nfragment mediaContentPartFragment on ContentPart {\n  __isContentPart: __typename\n  ... on ImageContentPart {\n    image {\n      __typename\n      ... on ImageContentValue {\n        url\n        mediaType\n      }\n      ... on ImageVariableValue {\n        variable\n      }\n    }\n  }\n  ... on FileContentPart {\n    file {\n      __typename\n      ... on ImageContentValue {\n        url\n        mediaType\n      }\n      ... on ImageVariableValue {\n        variable\n      }\n    }\n  }\n}\n"
+    "text": "query experimentRehydrationQuery(\n  $experimentId: ID!\n) {\n  node(id: $experimentId) {\n    __typename\n    ... on Experiment {\n      dataset {\n        id\n      }\n      datasetSplits(first: 1000) {\n        edges {\n          node {\n            id\n          }\n        }\n      }\n      job {\n        maxConcurrency\n        datasetEvaluators(first: 1000) {\n          edges {\n            node {\n              id\n            }\n          }\n        }\n        taskConfig {\n          __typename\n          ... on DecisionTaskConfig {\n            modelProvider\n            modelName\n            baseUrl\n            customProvider {\n              id\n              name\n            }\n            templateVariablesPath\n            decisionVersion {\n              id\n              decision {\n                id\n                name\n              }\n            }\n            templateFormat\n            state {\n              __typename\n              ... on DecisionTextState {\n                text\n              }\n              ... on DecisionJsonState {\n                json\n              }\n            }\n            questions {\n              __typename\n              ... on DecisionPredicateQuestion {\n                name\n                instructions\n                criteria {\n                  true\n                  false\n                }\n              }\n              ... on DecisionChoiceQuestion {\n                name\n                instructions\n                choices {\n                  value\n                  description\n                }\n              }\n              ... on DecisionScaleQuestion {\n                name\n                instructions\n                levels {\n                  label\n                  description\n                }\n              }\n            }\n          }\n          ... on PromptTaskConfig {\n            prompt {\n              templateType\n              templateFormat\n              template {\n                __typename\n                ... on PromptChatTemplate {\n                  messages {\n                    role\n                    content {\n                      __typename\n                      ... on TextContentPart {\n                        text {\n                          text\n                        }\n                      }\n                      ...mediaContentPartFragment\n                      ... on ToolCallContentPart {\n                        toolCall {\n                          toolCallId\n                          toolCall {\n                            name\n                            arguments\n                          }\n                        }\n                      }\n                      ... on ToolResultContentPart {\n                        toolResult {\n                          toolCallId\n                          result\n                        }\n                      }\n                    }\n                  }\n                }\n              }\n              tools {\n                tools {\n                  __typename\n                  ... on PromptToolFunction {\n                    function {\n                      name\n                      description\n                      parameters\n                      strict\n                    }\n                  }\n                  ... on PromptToolRaw {\n                    raw\n                  }\n                }\n                toolChoice {\n                  type\n                  functionName\n                }\n                disableParallelToolCalls\n              }\n              responseFormat {\n                jsonSchema {\n                  name\n                  description\n                  schema\n                  strict\n                }\n              }\n              invocationParameters {\n                __typename\n                ...PromptInvocationParametersReadableFragment\n              }\n              modelProvider\n              modelName\n            }\n            connection {\n              __typename\n              ... on OpenAIConnectionConfig {\n                baseUrl\n                openaiApiType\n              }\n              ... on AzureOpenAIConnectionConfig {\n                azureEndpoint\n                openaiApiType\n              }\n              ... on AnthropicConnectionConfig {\n                baseUrl\n              }\n              ... on AWSBedrockConnectionConfig {\n                regionName\n                endpointUrl\n              }\n              ... on GoogleGenAIConnectionConfig {\n                baseUrl\n              }\n            }\n            customProvider {\n              id\n              name\n            }\n            playgroundConfig {\n              templateVariablesPath\n              appendedMessagesPath\n            }\n            streamModelOutput\n          }\n          ... on Node {\n            __isNode: __typename\n            id\n          }\n        }\n        id\n      }\n    }\n    id\n  }\n}\n\nfragment PromptInvocationParametersReadableFragment on PromptInvocationParameters {\n  __isPromptInvocationParameters: __typename\n  __typename\n  ... on PromptOpenAIInvocationParameters {\n    temperature\n    openaiMaxTokens: maxTokens\n    maxCompletionTokens\n    frequencyPenalty\n    presencePenalty\n    topP\n    seed\n    stop\n    reasoningEffort\n    extraBody\n  }\n  ... on PromptAnthropicInvocationParameters {\n    anthropicMaxTokens: maxTokens\n    temperature\n    topP\n    stopSequences\n    outputConfig {\n      effort\n    }\n    thinking {\n      __typename\n      ... on PromptAnthropicThinkingDisabled {\n        disabled\n      }\n      ... on PromptAnthropicThinkingEnabled {\n        budgetTokens\n        enabledDisplay: display\n      }\n      ... on PromptAnthropicThinkingAdaptive {\n        adaptiveDisplay: display\n      }\n    }\n    extraBody\n  }\n  ... on PromptGoogleInvocationParameters {\n    temperature\n    maxOutputTokens\n    stopSequences\n    presencePenalty\n    frequencyPenalty\n    topP\n    topK\n    thinkingConfig {\n      thinkingBudget\n      thinkingLevel\n      includeThoughts\n    }\n  }\n  ... on PromptAwsInvocationParameters {\n    awsMaxTokens: maxTokens\n    temperature\n    topP\n    stopSequences\n  }\n}\n\nfragment mediaContentPartFragment on ContentPart {\n  __isContentPart: __typename\n  ... on ImageContentPart {\n    image {\n      __typename\n      ... on ImageContentValue {\n        url\n        mediaType\n      }\n      ... on ImageVariableValue {\n        variable\n      }\n    }\n  }\n  ... on FileContentPart {\n    file {\n      __typename\n      ... on ImageContentValue {\n        url\n        mediaType\n      }\n      ... on ImageVariableValue {\n        variable\n      }\n    }\n  }\n}\n"
   }
 };
 })();
 
-(node as any).hash = "61ab4f9659226e7ae02e26ac78471812";
+(node as any).hash = "00292d22c63ddf51a16b1131b115bf92";
 
 export default node;

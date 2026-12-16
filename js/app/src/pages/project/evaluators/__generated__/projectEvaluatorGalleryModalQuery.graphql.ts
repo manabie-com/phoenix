@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<11c80350f5d041d4006dc48ea332b77b>>
+ * @generated SignedSource<<6b6f0074a4a4ce908d0925f5b4c43891>>
  * @lightSyntaxTransform
  */
 
@@ -272,7 +272,14 @@ v18 = {
   "name": "id",
   "storageKey": null
 },
-v19 = {
+v19 = [
+  {
+    "kind": "Literal",
+    "name": "first",
+    "value": 50
+  }
+],
+v20 = {
   "alias": "evaluator",
   "args": null,
   "concreteType": null,
@@ -286,7 +293,7 @@ v19 = {
     (v2/*:: as any*/),
     {
       "alias": null,
-      "args": null,
+      "args": (v19/*:: as any*/),
       "concreteType": "ProjectConnection",
       "kind": "LinkedField",
       "name": "projects",
@@ -317,11 +324,11 @@ v19 = {
           "storageKey": null
         }
       ],
-      "storageKey": null
+      "storageKey": "projects(first:50)"
     },
     {
       "alias": null,
-      "args": null,
+      "args": (v19/*:: as any*/),
       "concreteType": "DatasetConnection",
       "kind": "LinkedField",
       "name": "datasets",
@@ -351,19 +358,19 @@ v19 = {
           "storageKey": null
         }
       ],
-      "storageKey": null
+      "storageKey": "datasets(first:50)"
     }
   ],
   "storageKey": null
 },
-v20 = {
+v21 = {
   "alias": null,
   "args": null,
   "kind": "ScalarField",
   "name": "cursor",
   "storageKey": null
 },
-v21 = {
+v22 = {
   "alias": null,
   "args": null,
   "concreteType": "PageInfo",
@@ -388,7 +395,7 @@ v21 = {
   ],
   "storageKey": null
 },
-v22 = [
+v23 = [
   (v17/*:: as any*/),
   {
     "kind": "Literal",
@@ -492,8 +499,8 @@ return {
             "name": "edges",
             "plural": true,
             "selections": [
-              (v19/*:: as any*/),
               (v20/*:: as any*/),
+              (v21/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -509,7 +516,7 @@ return {
             ],
             "storageKey": null
           },
-          (v21/*:: as any*/)
+          (v22/*:: as any*/)
         ],
         "storageKey": null
       }
@@ -577,7 +584,7 @@ return {
       },
       {
         "alias": null,
-        "args": (v22/*:: as any*/),
+        "args": (v23/*:: as any*/),
         "concreteType": "EvaluatorConnection",
         "kind": "LinkedField",
         "name": "evaluators",
@@ -591,8 +598,8 @@ return {
             "name": "edges",
             "plural": true,
             "selections": [
-              (v19/*:: as any*/),
               (v20/*:: as any*/),
+              (v21/*:: as any*/),
               {
                 "alias": null,
                 "args": null,
@@ -609,13 +616,13 @@ return {
             ],
             "storageKey": null
           },
-          (v21/*:: as any*/)
+          (v22/*:: as any*/)
         ],
         "storageKey": null
       },
       {
         "alias": null,
-        "args": (v22/*:: as any*/),
+        "args": (v23/*:: as any*/),
         "filters": [
           "excludeProjectId"
         ],
@@ -627,7 +634,7 @@ return {
     ]
   },
   "params": {
-    "cacheID": "71207e65f35bbd669d35c7fcd60f3dca",
+    "cacheID": "ae7d35c94a6b88a882e2787914a5154b",
     "id": null,
     "metadata": {
       "connection": [
@@ -643,11 +650,11 @@ return {
     },
     "name": "projectEvaluatorGalleryModalQuery",
     "operationKind": "query",
-    "text": "query projectEvaluatorGalleryModalQuery(\n  $projectId: ID!\n) {\n  evaluatorGalleryConfigs {\n    name\n    description\n    choices\n    optimizationDirection\n    scope\n    category\n    details\n    inputs {\n      name\n      description\n    }\n    defaultFilterCondition\n    defaultPathMapping\n    messages {\n      ...promptUtils_promptMessages\n    }\n  }\n  evaluators(first: 100, sort: {col: updatedAt, dir: desc}, excludeProjectId: $projectId) {\n    edges {\n      evaluator: node {\n        __typename\n        id\n        name\n        description\n        projects {\n          edges {\n            project: node {\n              id\n              name\n            }\n          }\n        }\n        datasets {\n          edges {\n            dataset: node {\n              id\n            }\n          }\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment mediaContentPartFragment on ContentPart {\n  __isContentPart: __typename\n  ... on ImageContentPart {\n    image {\n      __typename\n      ... on ImageContentValue {\n        url\n        mediaType\n      }\n      ... on ImageVariableValue {\n        variable\n      }\n    }\n  }\n  ... on FileContentPart {\n    file {\n      __typename\n      ... on ImageContentValue {\n        url\n        mediaType\n      }\n      ... on ImageVariableValue {\n        variable\n      }\n    }\n  }\n}\n\nfragment promptUtils_promptMessages on PromptMessage {\n  content {\n    __typename\n    ... on TextContentPart {\n      text {\n        text\n      }\n    }\n    ...mediaContentPartFragment\n  }\n  role\n}\n"
+    "text": "query projectEvaluatorGalleryModalQuery(\n  $projectId: ID!\n) {\n  evaluatorGalleryConfigs {\n    name\n    description\n    choices\n    optimizationDirection\n    scope\n    category\n    details\n    inputs {\n      name\n      description\n    }\n    defaultFilterCondition\n    defaultPathMapping\n    messages {\n      ...promptUtils_promptMessages\n    }\n  }\n  evaluators(first: 100, sort: {col: updatedAt, dir: desc}, excludeProjectId: $projectId) {\n    edges {\n      evaluator: node {\n        __typename\n        id\n        name\n        description\n        projects(first: 50) {\n          edges {\n            project: node {\n              id\n              name\n            }\n          }\n        }\n        datasets(first: 50) {\n          edges {\n            dataset: node {\n              id\n            }\n          }\n        }\n      }\n      cursor\n      node {\n        __typename\n        id\n      }\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment mediaContentPartFragment on ContentPart {\n  __isContentPart: __typename\n  ... on ImageContentPart {\n    image {\n      __typename\n      ... on ImageContentValue {\n        url\n        mediaType\n      }\n      ... on ImageVariableValue {\n        variable\n      }\n    }\n  }\n  ... on FileContentPart {\n    file {\n      __typename\n      ... on ImageContentValue {\n        url\n        mediaType\n      }\n      ... on ImageVariableValue {\n        variable\n      }\n    }\n  }\n}\n\nfragment promptUtils_promptMessages on PromptMessage {\n  content {\n    __typename\n    ... on TextContentPart {\n      text {\n        text\n      }\n    }\n    ...mediaContentPartFragment\n  }\n  role\n}\n"
   }
 };
 })();
 
-(node as any).hash = "b61405ca5fdb64e81e65825b05d38d3a";
+(node as any).hash = "2d468fbb153a5782a721158cd71003a7";
 
 export default node;
