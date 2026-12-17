@@ -671,6 +671,18 @@ class Project(TypedDict):
     description: NotRequired[str]
 
 
+class ProjectCostBreakdown(TypedDict):
+    tokens: Optional[float]
+    cost: Optional[float]
+
+
+class ProjectCostDetail(TypedDict):
+    tokens: Optional[float]
+    cost: Optional[float]
+    token_type: str
+    is_prompt: bool
+
+
 class ProjectEvaluator(TypedDict):
     id: str
     project_id: str
@@ -2108,15 +2120,6 @@ class GetProjectAnnotationConfigsResponseBody(TypedDict):
     next_cursor: Optional[str]
 
 
-class GetProjectResponseBody(TypedDict):
-    data: Project
-
-
-class GetProjectsResponseBody(TypedDict):
-    data: Sequence[Project]
-    next_cursor: Optional[str]
-
-
 class GetPromptVersionTagsResponseBody(TypedDict):
     data: Sequence[PromptVersionTag]
     next_cursor: Optional[str]
@@ -2268,6 +2271,20 @@ class PlaygroundUIContext(TypedDict):
     nextExperimentScaffold: NotRequired[PlaygroundExperimentScaffoldUIContext]
     instances: NotRequired[Sequence[PlaygroundInstanceUIContext]]
     evaluators: NotRequired[Sequence[PlaygroundEvaluatorUIContext]]
+
+
+class ProjectCost(TypedDict):
+    prompt: ProjectCostBreakdown
+    completion: ProjectCostBreakdown
+    total: ProjectCostBreakdown
+    details: NotRequired[Sequence[ProjectCostDetail]]
+
+
+class ProjectWithCost(TypedDict):
+    name: str
+    id: str
+    description: NotRequired[str]
+    cost: NotRequired[ProjectCost]
 
 
 class PromptAnthropicInvocationParametersContent(TypedDict):
@@ -2761,6 +2778,15 @@ class GetIncompleteEvaluationsResponseBody(TypedDict):
 
 class GetIncompleteExperimentRunsResponseBody(TypedDict):
     data: Sequence[IncompleteExperimentRun]
+    next_cursor: Optional[str]
+
+
+class GetProjectResponseBody(TypedDict):
+    data: ProjectWithCost
+
+
+class GetProjectsResponseBody(TypedDict):
+    data: Sequence[ProjectWithCost]
     next_cursor: Optional[str]
 
 
