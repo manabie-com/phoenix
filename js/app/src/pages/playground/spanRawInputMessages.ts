@@ -1,3 +1,9 @@
+import {
+  joinTextParts,
+  REPLAYED_STORED_FILE_MEDIA_TYPE,
+  REPLAYED_STORED_IMAGE_MEDIA_TYPE,
+} from "@phoenix/components/playground/playgroundMedia";
+import { chatMessageRolesSchema } from "@phoenix/components/playground/schemas";
 /**
  * Reading a span's messages, and their media, out of the raw request it recorded.
  *
@@ -44,13 +50,6 @@ import {
   mediaKindForType,
   normalizeMediaType,
 } from "@phoenix/utils/supportedMediaTypes";
-
-import {
-  joinTextParts,
-  REPLAYED_STORED_FILE_MEDIA_TYPE,
-  REPLAYED_STORED_IMAGE_MEDIA_TYPE,
-} from "./playgroundMedia";
-import { chatMessageRolesSchema } from "./schemas";
 
 /** Media found on a request part, in the form a playground message holds it. */
 type FoundMedia = { image: ImagePart } | { file: FilePart };

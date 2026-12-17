@@ -44,13 +44,13 @@ Network isolation is the control of the traffic that leaves a sandbox, called eg
 
 | **Direction**           | **Default**                                | **Controls**                                                                                                                                                                              |
 | ----------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Sandbox to internet** | Open egress                                | [**Network policy**](./network-limits.md): default-deny with an allow list of IPs, CIDRs, and domains                                                                |
+| **Sandbox to internet** | Open egress                                | [**Network policy**](./network-limits.md)                                                                |
 | **Internet to sandbox** | Closed until a port is exposed             | [**Preview URLs**](./preview.md) (token-authenticated unless an endpoint is made public) and [**SSH**](./ssh-access.md)                                             |
 | **Sandbox to sandbox**  | No shared network                          | None. Sandboxes reach each other only through exposed endpoints.                                                                                                                          |
 
 **Outbound:**
 
-**Outbound** traffic is open by default. A [network policy](./network-limits.md) enables blocking and admits only the domains and public IPv4 ranges on its allow lists, rejecting private and reserved ranges. With blocking on and empty allow lists, no external address is reachable and no domain resolves.
+**Outbound** traffic is open by default. A [network policy](./network-limits.md) enables blocking and admits only the domains and public IPv4 ranges on its allow lists, rejecting private and reserved ranges. With blocking on and empty allow lists, no external address is reachable and no domain resolves. Under any policy, a Linux or Windows sandbox has IPv4 connectivity only, and never reaches the cloud metadata service, private or link-local addresses, its host, or the other sandboxes on that host.
 
 **main.go:**
 
@@ -110,7 +110,7 @@ func main() {
 | `NetworkPolicy.BlockAll` | Denies all egress that is not explicitly allowed.<br />**Default:** `true` with AllowDomains, otherwise `false` |
 | `NetworkPolicy.AllowDomains` | Allows egress to hostnames and wildcard domains.<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [domain allow list format](./network-limits.md#domain-allow-list-format) |
 | `NetworkPolicy.AllowCIDRs` | Allows egress to IPv4 addresses and CIDR blocks, on any port.<br />**Default:** `nil`<br />**Maximum:** 128 domains and CIDR blocks combined<br />**Format:** the [network allow list format](./network-limits.md#network-allow-list-format) |
-| `NetworkPolicy.OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy.<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret |
+| `NetworkPolicy.OutboundProxy` | Sends web egress through an HTTP or HTTPS forward proxy, with the sandbox ID in the X-Daytona-Sandbox-Id header of each request.<br />**Format:** a pointer to an OutboundProxySpec with URL and CredentialsSecret |
 | `NetworkPolicy.OutboundProxy.URL` | Sets the address of the forward proxy.<br />**Required**<br />**Format:** an http or https URL with a hostname or a public IP address and an optional port, which defaults to 80 for http and 443 for https, and no credentials, path, query, or fragment |
 | `NetworkPolicy.OutboundProxy.CredentialsSecret` | Names the project secret that holds the proxy credentials.<br />**Format:** the name of a [secret](./secrets.md) whose value is username:password |
 
@@ -169,10 +169,10 @@ func main() {
 
 Project isolation is the separation of tenants that share one platform, so that each tenant reaches only its own resources and credentials. Access control enforces the boundary.
 
-| **Mechanism**                                                | **What it scopes**            | **How it works**                                                                                                                                                                                                                                                 |
+| **Mechanism**                                                | **What it scopes**            | **Limits**                                                                                                                                                                                                                                                       |
 | ------------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [**Scoped API keys**](./api-keys.md#scopes) | What a key can do             | Each key carries an explicit `verb:resource` scope list chosen at creation, and every request is confined to those scopes. `write:` and `delete:` imply `read:` on the same resource. Keys can carry an expiry. Revocation takes effect immediately on the API, and toolbox and SSH access through the proxy can continue for up to 30 seconds after revocation. |
-| [**Secrets**](./secrets.md)                              | Credentials used in a sandbox | A sandbox holds an opaque placeholder, and an outbound proxy substitutes the real value only for requests to the secret's allowed domains. Responses are not rewritten, so a destination that echoes the credential back returns the real value into the sandbox. |
+| [**Scoped API keys**](./api-keys.md#scopes) | What a key can do             | `write:` and `delete:` imply `read:` on the same resource. Revocation takes effect immediately on the API, and toolbox and SSH access through the proxy can continue for up to 30 seconds after revocation. |
+| [**Secrets**](./secrets.md)                              | Credentials used in a sandbox | Only requests in the [substitution scope](./secrets.md#substitution-scope) carry the real value. |
 
 **Scoped API keys:**
 
