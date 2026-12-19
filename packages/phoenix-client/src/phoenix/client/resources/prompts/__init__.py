@@ -8,7 +8,7 @@ import httpx
 from httpx import HTTPStatusError
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants.server_requirements import (
+from phoenix.client._constants._server_requirements import (
     CREATE_PROMPT_CUSTOM_PROVIDER,
     CREATE_PROMPT_TAGS,
     CREATE_PROMPT_VERSION_METADATA,
@@ -17,13 +17,21 @@ from phoenix.client.constants.server_requirements import (
 )
 from phoenix.client.types.prompts import PromptVersion
 from phoenix.client.types.sentinels import NOT_GIVEN, NotGiven
-from phoenix.client.utils.encode_path_param import encode_path_param
-from phoenix.client.utils.server_requirements import (
+from phoenix.client.utils._encode_path_param import encode_path_param
+from phoenix.client.utils._server_requirements import (
     AsyncServerVersionGuard,
     ServerVersionGuard,
 )
 
 from .management import AsyncPromptsManagementMixin, PromptsManagementMixin
+
+__all__ = [
+    "Prompts",
+    "PromptVersionTags",
+    "AsyncPrompts",
+    "AsyncPromptVersionTags",
+]
+
 
 logger = logging.getLogger(__name__)
 
