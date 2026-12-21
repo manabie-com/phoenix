@@ -6,7 +6,8 @@
  * playground opened on its default template and reported a parsing error, losing the
  * text messages that parsed perfectly well.
  */
-import { spanMessageParts } from "../playgroundMedia";
+import { spanMessageParts } from "@phoenix/components/playground/playgroundMedia";
+
 import { getTemplateMessagesFromAttributes } from "../playgroundUtils";
 
 const DIGEST = "b".repeat(64);
