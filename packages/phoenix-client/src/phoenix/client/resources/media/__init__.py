@@ -28,8 +28,8 @@ from phoenix.client.helpers.prompt_media import (
     resolve_media,
     sniff_media_type,
 )
-from phoenix.client.utils.encode_path_param import encode_path_param
-from phoenix.client.utils.server_requirements import (
+from phoenix.client.utils._encode_path_param import encode_path_param
+from phoenix.client.utils._server_requirements import (
     AsyncServerVersionGuard,
     ServerVersionGuard,
 )
