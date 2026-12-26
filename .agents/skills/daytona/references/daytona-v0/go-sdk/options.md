@@ -32,6 +32,7 @@
 - func WithFindLinks
 - func WithForce
 - func WithGroup
+- func WithIncludeMemory
 - func WithIndexURL
 - func WithInitialBranch
 - func WithInsecureSkipTLS
@@ -61,6 +62,7 @@
 - func WithRestoreStaged
 - func WithRestoreWorktree
 - func WithSetUpstream
+- func WithStrictContext
 - func WithTimeout
 - func WithUsername
 - func WithWaitForStart
@@ -68,7 +70,9 @@
 - type CreateFolder
 - type CreatePty
 - type CreateSandbox
+- type CreateSnapshot
 - type ExecuteCommand
+- type FromDockerfilePath
 - type GitAuthenticate
 - type GitClone
 - type GitCommit
@@ -146,6 +150,7 @@ opts := options.Apply(
 - [func WithFindLinks\(links ...string\) func\(\*PipInstall\)](https://www.daytona.io/docs/en<#WithFindLinks>)
 - [func WithForce\(force bool\) func\(\*GitDeleteBranch\)](https://www.daytona.io/docs/en<#WithForce>)
 - [func WithGroup\(group string\) func\(\*SetFilePermissions\)](https://www.daytona.io/docs/en<#WithGroup>)
+- [func WithIncludeMemory\(includeMemory bool\) func\(\*CreateSnapshot\)](https://www.daytona.io/docs/en<#WithIncludeMemory>)
 - [func WithIndexURL\(url string\) func\(\*PipInstall\)](https://www.daytona.io/docs/en<#WithIndexURL>)
 - [func WithInitialBranch\(initialBranch string\) func\(\*GitInit\)](https://www.daytona.io/docs/en<#WithInitialBranch>)
 - [func WithInsecureSkipTLS\(insecureSkipTLS bool\) func\(\*GitClone\)](https://www.daytona.io/docs/en<#WithInsecureSkipTLS>)
@@ -175,6 +180,7 @@ opts := options.Apply(
 - [func WithRestoreStaged\(staged bool\) func\(\*GitRestore\)](https://www.daytona.io/docs/en<#WithRestoreStaged>)
 - [func WithRestoreWorktree\(worktree bool\) func\(\*GitRestore\)](https://www.daytona.io/docs/en<#WithRestoreWorktree>)
 - [func WithSetUpstream\(setUpstream bool\) func\(\*GitPush\)](https://www.daytona.io/docs/en<#WithSetUpstream>)
+- [func WithStrictContext\(\) func\(\*FromDockerfilePath\)](https://www.daytona.io/docs/en<#WithStrictContext>)
 - [func WithTimeout\(timeout time.Duration\) func\(\*CreateSandbox\)](https://www.daytona.io/docs/en<#WithTimeout>)
 - [func WithUsername\(username string\) func\(\*GitClone\)](https://www.daytona.io/docs/en<#WithUsername>)
 - [func WithWaitForStart\(waitForStart bool\) func\(\*CreateSandbox\)](https://www.daytona.io/docs/en<#WithWaitForStart>)
@@ -182,7 +188,9 @@ opts := options.Apply(
 - [type CreateFolder](https://www.daytona.io/docs/en<#CreateFolder>)
 - [type CreatePty](https://www.daytona.io/docs/en<#CreatePty>)
 - [type CreateSandbox](https://www.daytona.io/docs/en<#CreateSandbox>)
+- [type CreateSnapshot](https://www.daytona.io/docs/en<#CreateSnapshot>)
 - [type ExecuteCommand](https://www.daytona.io/docs/en<#ExecuteCommand>)
+- [type FromDockerfilePath](https://www.daytona.io/docs/en<#FromDockerfilePath>)
 - [type GitAuthenticate](https://www.daytona.io/docs/en<#GitAuthenticate>)
 - [type GitClone](https://www.daytona.io/docs/en<#GitClone>)
 - [type GitCommit](https://www.daytona.io/docs/en<#GitCommit>)
@@ -489,8 +497,8 @@ These variables are available to the code during execution.
 Example:
 
 ```
-channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.environ['API_KEY'])",
-    options.WithEnv(map[string]string{"API_KEY": "secret"}),
+channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.environ['APP_MODE'])",
+    options.WithEnv(map[string]string{"APP_MODE": "development"}),
 )
 ```
 
@@ -610,6 +618,15 @@ err := sandbox.FileSystem.SetFilePermissions(ctx, "/home/user/file.txt",
     options.WithGroup("users"),
 )
 ```
+
+<a name="WithIncludeMemory"></a>
+## func WithIncludeMemory
+
+```go
+func WithIncludeMemory(includeMemory bool) func(*CreateSnapshot)
+```
+
+WithIncludeMemory controls whether the snapshot also captures the Sandbox's memory. Memory snapshots require a running Windows or Linux VM Sandbox without a GPU. It defaults to false: a filesystem\-only snapshot, for which a VM Sandbox generally has to be stopped first.
 
 <a name="WithIndexURL"></a>
 ## func WithIndexURL
@@ -1019,6 +1036,23 @@ func WithSetUpstream(setUpstream bool) func(*GitPush)
 
 WithSetUpstream records the pushed branch as the upstream tracking branch \(git push \-\-set\-upstream\).
 
+<a name="WithStrictContext"></a>
+## func WithStrictContext
+
+```go
+func WithStrictContext() func(*FromDockerfilePath)
+```
+
+WithStrictContext rejects a COPY source that resolves outside the Dockerfile's directory instead of reading it. The Dockerfile itself is covered too: a Dockerfile that resolves outside its own directory, for example a symbolic link to a file elsewhere, is rejected before it is read.
+
+Sources that legitimately live elsewhere belong in \[daytona.DockerImage.AddLocalFile\] or \[daytona.DockerImage.AddLocalDir\].
+
+Example:
+
+```
+image, err := daytona.FromDockerfilePath("./Dockerfile", options.WithStrictContext())
+```
+
 <a name="WithTimeout"></a>
 ## func WithTimeout
 
@@ -1127,6 +1161,17 @@ type CreateSandbox struct {
 }
 ```
 
+<a name="CreateSnapshot"></a>
+## type CreateSnapshot
+
+CreateSnapshot holds optional parameters for \[daytona.Sandbox.CreateSnapshot\] and \[daytona.Sandbox.CreateSnapshotWithTimeout\].
+
+```go
+type CreateSnapshot struct {
+    IncludeMemory bool
+}
+```
+
 <a name="ExecuteCommand"></a>
 ## type ExecuteCommand
 
@@ -1137,6 +1182,17 @@ type ExecuteCommand struct {
     Cwd     *string           // Working directory for command execution
     Env     map[string]string // Environment variables
     Timeout *time.Duration    // Command execution timeout
+}
+```
+
+<a name="FromDockerfilePath"></a>
+## type FromDockerfilePath
+
+FromDockerfilePath holds optional parameters for \[daytona.FromDockerfilePath\].
+
+```go
+type FromDockerfilePath struct {
+    StrictContext bool // Reject COPY sources, and the Dockerfile itself, when they resolve outside the build context
 }
 ```
 

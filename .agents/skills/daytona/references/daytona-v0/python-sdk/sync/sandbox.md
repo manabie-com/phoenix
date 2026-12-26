@@ -18,7 +18,6 @@
 ## Sandbox
 
 ```python
-@with_events
 class Sandbox(SandboxDto)
 ```
 
@@ -159,7 +158,8 @@ Initialize a new Sandbox instance.
 - `sandbox_dto` _SandboxDto | SandboxListItem_ - The sandbox data from the API.
 - `toolbox_api` _ApiClient_ - API client for toolbox operations.
 - `sandbox_api` _SandboxApi_ - API client for Sandbox operations.
-- `subscription_manager` - SyncEventSubscriptionManager for real-time updates.
+- `subscription_manager` - SyncEventSubscriptionManager used for state events while waiting
+  for a state change.
 - `http_client` _httpx.Client_ - Shared pooled client for file transfers.
 
 #### Sandbox.refresh\_data
@@ -245,7 +245,8 @@ def get_metrics_latest() -> SandboxMetrics
 Gets the most recent resource usage sample directly from the Sandbox daemon.
 
 Unlike :meth:`get_metrics`, which returns aggregated historical samples, this returns
-the single current reading without going through the telemetry backend.
+the single current reading without going through the telemetry backend, so it is the
+reliable call for the current CPU, memory and disk usage of a running Sandbox.
 
 **Returns**:
 
@@ -264,6 +265,8 @@ Gets historical time-series resource usage metrics for the Sandbox.
 
 When the deployment runs a dedicated Analytics API, metrics are fetched from it
 directly; otherwise they are fetched through the control-plane telemetry proxy.
+For the current usage of a running Sandbox, use :meth:`get_metrics_latest`, which
+reads the live sample from the Sandbox daemon and does not go through the Analytics API.
 
 **Arguments**:
 
@@ -275,6 +278,18 @@ directly; otherwise they are fetched through the control-plane telemetry proxy.
 **Returns**:
 
 - `list[SandboxMetrics]` - Time-ordered usage samples over the requested range.
+
+
+**Raises**:
+
+- `DaytonaNotFoundError` - The Sandbox was not found, for example because it has been
+  deleted. Retrying does not help.
+- `DaytonaRateLimitError` - The request was rate limited, for example its access check
+  on a burst of first calls across many Sandboxes. Retry after the delay in the
+  ``Retry-After`` response header (``error.headers``). The synchronous client has
+  already retried such a response a few times, waiting as ``Retry-After`` asks,
+  before raising this error.
+- `DaytonaAuthenticationError` - The API key or token was not accepted.
 
 #### Sandbox.create\_lsp\_server
 
@@ -445,6 +460,9 @@ def start(timeout: float | None = 60)
 
 Starts the Sandbox and waits for it to be ready.
 
+Resuming a Windows or Linux VM Sandbox can take minutes, longer than the
+default 60-second timeout. Pass a longer timeout for VM Sandboxes.
+
 **Arguments**:
 
 - `timeout` _float | None_ - Maximum time to wait in seconds. 0 means no timeout. Default is 60 seconds.
@@ -459,7 +477,7 @@ Starts the Sandbox and waits for it to be ready.
 
 ```python
 sandbox = daytona.get("my-sandbox-id")
-sandbox.start(timeout=40)  # Wait up to 40 seconds
+sandbox.start(timeout=300)  # VM Sandboxes can take minutes to resume
 print("Sandbox started successfully")
 ```
 
@@ -533,16 +551,29 @@ print("Sandbox stopped successfully")
 def delete(timeout: float | None = 60, wait: bool = False) -> None
 ```
 
-Deletes the Sandbox.
+Requests deletion of the Sandbox and returns without waiting for it to be destroyed, unless ``wait`` is True.
 
-By default returns as soon as the deletion request is accepted (fire-and-forget).
-Pass ``wait=True`` to block until the Sandbox reaches the 'destroyed' state.
+By default returns as soon as the deletion request is accepted, so the Sandbox can still be
+returned by ``get()`` and ``list()`` for a short time. Pass ``wait=True`` to block until the
+Sandbox reaches the 'destroyed' state.
 
 **Arguments**:
 
 - `timeout` _float | None_ - Timeout (in seconds) for the request and, when ``wait``
   is True, for reaching 'destroyed'. 0 means no timeout. Default is 60 seconds.
 - `wait` _bool_ - If True, wait until the Sandbox is destroyed. Defaults to False.
+
+
+**Example**:
+
+```python
+daytona = Daytona()
+sandbox = daytona.create()
+# ... use sandbox ...
+sandbox.delete()  # Returns once the deletion request is accepted
+# Or, to return once the Sandbox is destroyed:
+# sandbox.delete(wait=True)
+```
 
 #### Sandbox.wait\_for\_sandbox\_start
 
@@ -809,10 +840,12 @@ def update_network_settings(*,
                             network_block_all: bool | None = None,
                             network_allow_list: str | None = None,
                             domain_allow_list: str | None = None,
+                            outbound_proxy_url: str | None = None,
                             request_timeout: float | None = None) -> None
 ```
 
-Updates outbound network policy on the runner (block all, restore access, or CIDR allow list).
+Updates outbound network policy on the runner (block all, restore access, or CIDR allow list),
+and/or replaces or removes the Sandbox's outbound proxy URL.
 
 **Arguments**:
 
@@ -820,6 +853,15 @@ Updates outbound network policy on the runner (block all, restore access, or CID
   outbound access (and clears a stored allow list).
 - `network_allow_list` - Comma-separated IPv4 CIDRs to allow; implies not blocking all.
 - `domain_allow_list` - Comma-separated domains to allow; implies not blocking all.
+- `outbound_proxy_url` - New outbound proxy URL for a Sandbox created with one, for example to rotate
+  its credentials. An empty string removes the proxy, and the Sandbox then egresses directly;
+  removal is permanent for the Sandbox, so to switch proxies pass the new URL instead. A proxy
+  cannot be added to a Sandbox created without one. On supported runners a running Sandbox
+  switches without a restart; otherwise, and for a stopped or archived Sandbox, the new URL is
+  used from the next start. Can be combined with the other settings; such a call is not atomic:
+  if it fails, the other settings may or may not have been applied. Retrying the same call is safe.
+  A blank (whitespace-only) value is refused. While the runner applies the new URL, other
+  changes to the Sandbox may be refused with a conflict; retry them.
 - `request_timeout` _float | None_ - Optional client-side request timeout in seconds. Client-side
   only. It bounds how long the SDK waits for the HTTP response and does not cancel
   the operation on the server. Positive values under 1 second are rounded up to 1
@@ -828,7 +870,7 @@ Updates outbound network policy on the runner (block all, restore access, or CID
 
 **Raises**:
 
-- `DaytonaValidationError` - If neither argument is set.
+- `DaytonaValidationError` - If none of the settings is set.
 
 
 **Example**:
@@ -836,6 +878,8 @@ Updates outbound network policy on the runner (block all, restore access, or CID
 ```python
 sandbox.update_network_settings(network_block_all=True)
 sandbox.update_network_settings(network_block_all=False)
+# Rotate the proxy credentials
+sandbox.update_network_settings(outbound_proxy_url="http://user:new-pass@proxy.example.com:3128")
 ```
 
 #### Sandbox.update\_secrets
@@ -848,14 +892,22 @@ def update_secrets(secrets: dict[str, str]) -> None
 
 Updates the set of vault secrets mounted in the Sandbox, replacing the previously mounted set.
 
-Attached, detached and rotated secrets take effect for outbound requests within seconds.
+The Sandbox receives placeholders, substituted only in HTTPS request headers to allowed
+hosts. Secrets created with omitted or empty ``hosts`` permit any HTTPS destination.
+Set a narrow list of exact provider hostnames for every Secret. See ``Secret`` for supported
+transports and host restrictions. Provision Secrets from a trusted host or the dashboard
+before mounting their names.
+
+Live environment updates are best-effort. If the runner cannot apply an update, restart
+the Sandbox to apply the persisted changes.
 New environment variables only become visible to processes spawned after the update, and a
 Sandbox created without any secrets must be restarted for newly attached secrets to work.
 
 **Arguments**:
 
 - `secrets` _dict[str, str]_ - Map of environment variable name to the name of an existing
-  organization Secret. Pass an empty dict to detach all secrets.
+  organization Secret. Every referenced Secret name must already exist in the
+  organization. Pass an empty dict to detach all secrets.
 
 
 **Example**:
@@ -1210,19 +1262,27 @@ print(f"Forked sandbox: {forked.id}")
 @intercept_errors(message_prefix="Failed to create snapshot: ")
 @with_timeout()
 @with_instrumentation()
-def create_snapshot(name: str, timeout: float | None = 60) -> None
+def create_snapshot(name: str,
+                    timeout: float | None = 60,
+                    include_memory: bool = False) -> None
 ```
 
 Creates a snapshot from the current state of the Sandbox.
 
-This captures the Sandbox's filesystem into a reusable snapshot that can be
-used to create new Sandboxes. The Sandbox will temporarily enter a
-'snapshotting' state and return to its previous state when complete.
+The snapshot captures the Sandbox's filesystem and can be used to create new
+Sandboxes. The Sandbox temporarily enters the 'snapshotting' state and
+returns to its previous state when complete.
+
+Set `include_memory=True` to also capture memory. This requires a running
+Windows or Linux VM Sandbox without a GPU. Container Sandboxes do not
+support memory snapshots. For a filesystem-only snapshot (the default),
+a VM Sandbox generally has to be stopped first.
 
 **Arguments**:
 
 - `name` _str_ - Name for the new snapshot.
 - `timeout` _float | None_ - Maximum time to wait in seconds. 0 means no timeout. Default is 60 seconds.
+- `include_memory` _bool_ - Whether to also capture the Sandbox's memory. Defaults to False.
 
 
 **Raises**:
@@ -1236,6 +1296,9 @@ used to create new Sandboxes. The Sandbox will temporarily enter a
 sandbox = daytona.get("my-sandbox")
 sandbox.create_snapshot("my-snapshot")
 print("Snapshot created successfully")
+
+# Running VM Sandbox, with memory
+sandbox.create_snapshot("my-memory-snapshot", timeout=300, include_memory=True)
 ```
 
 #### Sandbox.pause

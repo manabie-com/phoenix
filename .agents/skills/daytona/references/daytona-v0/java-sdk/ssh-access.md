@@ -28,7 +28,7 @@ When you create a sandbox, Daytona displays the SSH command automatically in the
 ```text
 Sandbox '<sandboxId>' created successfully
 Connect via SSH:         daytona-v0 ssh <sandboxId>
-Open the Web Terminal:   https://22222-<sandboxId>.proxy.daytona.work
+Open the Web Terminal:   https://22222-<sandboxId>.{previewDomain}
 ```
 
 To SSH into an existing sandbox, use the following command:
@@ -72,6 +72,11 @@ JetBrains Gateway provides remote development support for connecting to your san
 ### Expiration
 
 SSH access tokens expire automatically after 60 minutes. You can specify a custom expiration time when creating the token using the `expires_in_minutes` parameter.
+
+### Validate token
+
+Check whether an SSH access token is valid. The result also returns the ID of the sandbox that the token gives access to.
+
 
 ### Revoke token
 

@@ -21,6 +21,7 @@
 - [ComputerUseAccessibilityNode](#computeruseaccessibilitynode)
 - [ComputerUseActivityStatus](#computeruseactivitystatus)
 - [ComputerUseClickOptions](#computeruseclickoptions)
+- [ComputerUseDesktopEnvironment](#computerusedesktopenvironment)
 - [ComputerUseDesktopFailure](#computerusedesktopfailure)
 - [ComputerUseDesktopFailureCode](#computerusedesktopfailurecode)
 - [ComputerUseDesktopState](#computerusedesktopstate)
@@ -31,6 +32,7 @@
 - [ComputerUseKeyboardModifier](#computerusekeyboardmodifier)
 - [ComputerUseLifecycleResult](#computeruselifecycleresult)
 - [ComputerUseMouseButton](#computerusemousebutton)
+- [ComputerUseMouseButtonOptions](#computerusemousebuttonoptions)
 - [ComputerUsePoint](#computerusepoint)
 - [ComputerUseProcessErrors](#computeruseprocesserrors)
 - [ComputerUseProcessLogs](#computeruseprocesslogs)
@@ -122,8 +124,11 @@ func (c *ComputerUse) Restart(
 ) (*ComputerUseRestartResult, error)
 ```
 
-Restart restarts the desktop at its current size, or the supplied resolution
-(Linux only), and returns only after the desktop is ready.
+Restart restarts the desktop and returns once it is ready. The options work
+as in Start and are kept for later starts; nil keeps the current selection.
+Use it to change a running desktop's settings. A concurrent restart with
+different settings returns ErrConflict. With a setting, Restart confirms it
+with one status read, as Start does.
 
 #### ComputerUse.Screen
 
@@ -139,8 +144,21 @@ Screen returns screenshot capture.
 func (c *ComputerUse) Start(ctx context.Context, opts *ComputerUseStartOptions) (*ComputerUseLifecycleResult, error)
 ```
 
-Start starts the desktop. Changing a running desktop's resolution returns
-ErrConflict; use Restart instead. Nil options retain the previous resolution.
+Start starts the desktop with the selected settings. Starting a running
+desktop with different settings returns ErrConflict; use Restart instead.
+A system layer without GNOME, macOS (either setting) and Windows (an
+environment, or a resolution on a console that cannot change it) return
+ErrUnsupportedOperation; too few resources for GNOME return ErrBadRequest.
+
+With a setting, Start then reads the status once and returns
+ErrUnsupportedOperation when the desktop does not run the requested
+settings, since a guest that predates resolution selection accepts the
+request and ignores it. A status without a resolution is checked against the
+first display, and one without an environment means xfce, the only
+environment of guests that predate the selection. A guest with resolution
+selection but not environment selection refuses an environment with
+ErrUnprocessableEntity. If the read fails, its error is returned although the
+start took effect; starting again with the same settings changes nothing.
 
 #### ComputerUse.Status
 
@@ -334,6 +352,15 @@ type ComputerUseKeyboard struct {
 
 ComputerUseKeyboard sends desktop keyboard input.
 
+#### ComputerUseKeyboard.Down
+
+```go
+func (k *ComputerUseKeyboard) Down(ctx context.Context, key string) error
+```
+
+Down presses key (a modifier included) and holds it until Up, or until the desktop
+stops or restarts. Pressing a key that is already held does nothing.
+
 #### ComputerUseKeyboard.Hotkey
 
 ```go
@@ -358,6 +385,14 @@ func (k *ComputerUseKeyboard) Type(ctx context.Context, text string, opts *Compu
 
 Type types text. Nil options use the server's default of no inter-key delay.
 
+#### ComputerUseKeyboard.Up
+
+```go
+func (k *ComputerUseKeyboard) Up(ctx context.Context, key string) error
+```
+
+Up releases a key held by Down. Releasing a key that is not held does nothing.
+
 ## ComputerUseMouse
 
 ```go
@@ -377,6 +412,16 @@ func (m *ComputerUseMouse) Click(
 ```
 
 Click clicks at position. Nil options select a single left click.
+
+#### ComputerUseMouse.Down
+
+```go
+func (m *ComputerUseMouse) Down(ctx context.Context, opts *ComputerUseMouseButtonOptions) (*ComputerUsePoint, error)
+```
+
+Down presses a button and holds it until Up, or until the desktop stops or restarts,
+and returns the pointer position. Nil options press left where the pointer is.
+Pressing a button that is already held does nothing.
 
 #### ComputerUseMouse.Drag
 
@@ -413,6 +458,15 @@ func (m *ComputerUseMouse) Scroll(
 ```
 
 Scroll scrolls at a point. Nil options use the server's default amount.
+
+#### ComputerUseMouse.Up
+
+```go
+func (m *ComputerUseMouse) Up(ctx context.Context, opts *ComputerUseMouseButtonOptions) (*ComputerUsePoint, error)
+```
+
+Up releases a button held by Down and returns the pointer position. Nil options
+release left where the pointer is. Releasing a button that is not held does nothing.
 
 ## ComputerUseRecordings
 
@@ -759,10 +813,36 @@ type ComputerUseClickOptions struct {
 	Button ComputerUseMouseButton `json:"button,omitempty"`
 	// Double performs a double click when true.
 	Double bool `json:"double,omitempty"`
+	// Clicks is the number of clicks, 1 to 10, and wins over Double; zero leaves it to Double.
+	Clicks int `json:"clicks,omitempty"`
+	// Modifiers are held for the clicks and released afterwards, except one already held
+	// by Keyboard().Down; empty holds none.
+	Modifiers []ComputerUseKeyboardModifier `json:"modifiers,omitempty"`
 }
 ```
 
-ComputerUseClickOptions selects a mouse button and click count.
+ComputerUseClickOptions selects a mouse button, click count and held modifiers.
+
+## ComputerUseDesktopEnvironment
+
+```go
+type ComputerUseDesktopEnvironment string
+```
+
+ComputerUseDesktopEnvironment is a Linux desktop environment.
+
+```go
+const (
+	// ComputerUseEnvironmentUnknown preserves an unrecognized environment in
+	// ComputerUseStatus.RawEnvironment.
+	ComputerUseEnvironmentUnknown ComputerUseDesktopEnvironment = "unknown"
+	// ComputerUseEnvironmentXFCE is the XFCE desktop, the default.
+	ComputerUseEnvironmentXFCE ComputerUseDesktopEnvironment = "xfce"
+	// ComputerUseEnvironmentGNOME is the GNOME desktop. It needs a system layer
+	// with GNOME, at least 4 vCPUs and 8192 MiB.
+	ComputerUseEnvironmentGNOME ComputerUseDesktopEnvironment = "gnome"
+)
+```
 
 ## ComputerUseDesktopFailure
 
@@ -875,10 +955,13 @@ ComputerUseDrag is a pointer movement between two desktop locations.
 type ComputerUseDragOptions struct {
 	// Button defaults to left.
 	Button ComputerUseMouseButton
+	// Modifiers are held for the drag and released afterwards, except one already held
+	// by Keyboard().Down; empty holds none.
+	Modifiers []ComputerUseKeyboardModifier
 }
 ```
 
-ComputerUseDragOptions selects the held button.
+ComputerUseDragOptions selects the held button and modifiers.
 
 ## ComputerUseKeyOptions
 
@@ -947,6 +1030,19 @@ const (
 	ComputerUseMouseButtonMiddle ComputerUseMouseButton = "middle"
 )
 ```
+
+## ComputerUseMouseButtonOptions
+
+```go
+type ComputerUseMouseButtonOptions struct {
+	// Button defaults to left.
+	Button ComputerUseMouseButton
+	// Position, when set, is where the pointer moves first; nil keeps the pointer where it is.
+	Position *ComputerUsePoint
+}
+```
+
+ComputerUseMouseButtonOptions selects the button Down presses or Up releases.
 
 ## ComputerUsePoint
 
@@ -1123,7 +1219,9 @@ type ComputerUseResolution struct {
 }
 ```
 
-ComputerUseResolution is a desktop size in pixels (1024x768, 1280x720 or 1920x1080).
+ComputerUseResolution is a desktop size in pixels (1024x768, 1280x720 or 1920x1080):
+the running desktop's size, which ComputerUse.Start / Restart take. The
+settings a sandbox is created with are DesktopConfig / DesktopResolution.
 
 ## ComputerUseRestartResult
 
@@ -1201,7 +1299,7 @@ ComputerUseScreenshotOptions selects the captured region and encoding.
 type ComputerUseScroll struct {
 	// Position is where to scroll.
 	Position ComputerUsePoint
-	// Direction is up or down.
+	// Direction is up or down, or left or right to scroll horizontally.
 	Direction ComputerUseScrollDirection
 }
 ```
@@ -1214,7 +1312,7 @@ ComputerUseScroll is a scroll gesture at a desktop point.
 type ComputerUseScrollDirection string
 ```
 
-ComputerUseScrollDirection selects vertical scrolling.
+ComputerUseScrollDirection selects the scroll direction.
 
 ```go
 const (
@@ -1224,6 +1322,10 @@ const (
 	ComputerUseScrollUp ComputerUseScrollDirection = "up"
 	// ComputerUseScrollDown scrolls downward.
 	ComputerUseScrollDown ComputerUseScrollDirection = "down"
+	// ComputerUseScrollLeft scrolls horizontally to the left.
+	ComputerUseScrollLeft ComputerUseScrollDirection = "left"
+	// ComputerUseScrollRight scrolls horizontally to the right.
+	ComputerUseScrollRight ComputerUseScrollDirection = "right"
 )
 ```
 
@@ -1233,10 +1335,13 @@ const (
 type ComputerUseScrollOptions struct {
 	// Amount is the scroll amount; nil uses the server default.
 	Amount *int
+	// Modifiers are held for the scroll and released afterwards, except one already held
+	// by Keyboard().Down; empty holds none.
+	Modifiers []ComputerUseKeyboardModifier
 }
 ```
 
-ComputerUseScrollOptions controls scroll distance.
+ComputerUseScrollOptions controls scroll distance and held modifiers.
 
 ## ComputerUseScrollResult
 
@@ -1253,13 +1358,21 @@ ComputerUseScrollResult reports whether scrolling succeeded.
 
 ```go
 type ComputerUseStartOptions struct {
-	// Resolution defaults to the last started size, initially 1280x720.
-	// The server validates supported sizes. Only Linux supports this option.
+	// Resolution is the desktop size: 1024x768, 1280x720 or 1920x1080. Nil
+	// keeps the last selection, initially 1280x720 (1024x768 on Windows).
+	// macOS refuses it, as does a Windows console that cannot change it.
 	Resolution *ComputerUseResolution `json:"resolution,omitempty"`
+	// Environment is the Linux desktop environment, xfce or gnome. Empty keeps
+	// the last selection, initially xfce. GNOME needs a system layer with
+	// GNOME, a successful preflight, at least 4 vCPUs and 8192 MiB. Windows and
+	// macOS refuse it. ComputerUseEnvironmentUnknown is refused with
+	// ErrBadRequest before any request.
+	Environment ComputerUseDesktopEnvironment `json:"environment,omitempty"`
 }
 ```
 
-ComputerUseStartOptions selects the persistent desktop resolution.
+ComputerUseStartOptions selects the desktop settings, kept for later starts
+and restarts. A zero field keeps the last selection.
 
 ## ComputerUseStatus
 
@@ -1275,6 +1388,18 @@ type ComputerUseStatus struct {
 	RawDesktop string
 	// Cause is non-nil for failed sessions and may accompany unknown pairs.
 	Cause *ComputerUseDesktopFailure
+	// Resolution is the size the desktop runs at or, when it is not running,
+	// the one the next plain start or restart uses. Nil on macOS, on Windows
+	// until the console is known to support resolution changes (the first
+	// start or restart finds out), and from guests that predate it.
+	Resolution *ComputerUseResolution
+	// Environment is the running desktop's environment, otherwise the one the
+	// next start uses: the last selected, or xfce. Linux only; empty on
+	// Windows, macOS and from guests that predate it (which run xfce). An
+	// environment this release does not know is ComputerUseEnvironmentUnknown.
+	Environment ComputerUseDesktopEnvironment
+	// RawEnvironment is the environment verbatim; empty when absent.
+	RawEnvironment string
 	// ExtraFields preserves additional server fields.
 	ExtraFields map[string]JSONValue
 }

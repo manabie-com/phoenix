@@ -153,6 +153,8 @@ Move a workload to Daytona v2 by moving its calls from the Daytona v0 namespace 
 
 The [upgrade tool](#11-upgrade-tool) adds a comment above each Daytona v0 call with its Daytona v2 equivalent, the differences in behavior, and the other calls in the same sandbox workflow. Workflows that stop, start, pause, or archive a sandbox are marked to stay on Daytona v0, because sandbox lifecycle differs on Daytona v2. The comments start with **`daytona-v2:`**. The tool does not change calls or dependencies in this mode, and running it again replaces the comments. The <u>[**migration reference**](https://github.com/daytona/clients/blob/main/upgrade/MIGRATION.md)</u> lists the Daytona v2 equivalent of every Daytona v0 call.
 
+Daytona v2 replaces the auto-stop, auto-pause, auto-archive, and auto-delete intervals with two timeouts: a lifetime timeout, counted in wall-clock time, and an idle timeout with one action. Daytona v2 has no timer that deletes a sandbox after it has been stopped for a while, by design. The <u>[**lifecycle settings**](https://github.com/daytona/clients/blob/main/upgrade/MIGRATION.md#lifecycle)</u> of the migration reference translate each Daytona v0 interval, and list the ways to stop an idle sandbox and delete it later.
+
 
 Removing the comments deletes every comment line that starts with **`daytona-v2:`**, including comments you wrote. Do not use this prefix for your own comments.
 
@@ -283,7 +285,14 @@ curl 'https://api.daytona.com/migration/v0/sandboxes/{v0SandboxId}/import' \
   --header 'Authorization: Bearer YOUR_API_KEY'
 ```
 
-The response contains the ID of the Daytona v2 sandbox, the settings that could not be imported, and the names of environment variables that were sandbox secrets on Daytona v0. Set those variables on the imported sandbox.
+The response contains the ID of the Daytona v2 sandbox, the settings that could not be imported, and the names of environment variables that were sandbox secrets on Daytona v0. Before running the imported workload:
+
+1. Recreate each compatible credential as a [Daytona v2 Secret](https://www.daytona.com/docs/secrets#create-a-secret) in the destination project. Use the original environment-variable name as the Secret name and set exact provider hosts as its allowed domains.
+2. [Update the imported sandbox's Secrets](https://www.daytona.com/docs/secrets#update-secrets-in-a-sandbox) using the v2 attachment flow and the revision tag from its last read. The update replaces the full attachment list, so include every Secret the sandbox needs.
+3. Poll the sandbox's Secrets until their status is `applied`, then start new application processes. The update accepts the desired state asynchronously. Already-running processes keep their previous environment.
+4. Confirm the application's authentication flow matches [Daytona v2's substitution scope](https://www.daytona.com/docs/secrets#substitution-scope).
+
+Do not restore these credentials as plaintext environment variables. Daytona v0's organization-scoped Secret names and environment-variable mappings are not imported as Daytona v2 project Secrets.
 
 | **Field**                 | **Description**                                                                                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -306,7 +315,8 @@ The response contains the ID of the Daytona v2 sandbox, the settings that could 
 | **Auto-stop interval**                              | Becomes the <u>[**idle timeout**](https://www.daytona.com/docs/linux-sandboxes#timeouts)</u>. An auto-stop interval of **`0`** sets no idle timeout. |
 | **Region**                                          | The default region of the project, or of the organization, on Daytona v2.                                                                      |
 | **Sandbox secrets**                                 | Not imported. Their names are listed in **`secret_env_vars`**.                                                                                 |
-| **Auto-archive, auto-delete, and auto-pause intervals** | Not imported.                                                                                                                              |
+| **Auto-archive and auto-pause intervals**            | Not imported.                                                                                                                                  |
+| **Auto-delete interval**                              | Not imported, and reported in **`warnings`**. Daytona v2 has no timer that deletes a stopped sandbox, by design. To delete the imported sandbox when it goes idle instead of stopping it, set an idle timeout on it with the delete action. |
 | **Public access**                                   | Not imported.                                                                                                                                  |
 | **Volumes**                                         | Not imported.                                                                                                                                  |
 | **Sandbox ID and preview URLs**                     | Not kept. The imported sandbox has a new ID and new preview URLs.                                                                              |

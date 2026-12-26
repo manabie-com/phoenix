@@ -20,7 +20,7 @@ Daytona supports two independent telemetry paths:
 
 You can enable one or both. SDK tracing covers the control path from your application into Daytona. Sandbox telemetry covers what runs inside the sandbox. Together they provide end-to-end visibility across both sides.
 
-To trace the LLM calls and tool calls of an agent running in a sandbox, see [agent tracing](https://www.daytona.io/docs/en/observability/agent-tracing).
+To trace the LLM calls and tool calls of an agent running in a sandbox, see [agent tracing](./agent-tracing.md).
 > **Note: Sandbox telemetry data retention**
 > Daytona retains sandbox telemetry data for **3 days**. To keep data longer, connect your own OTLP-compatible collector using the [sandbox collection configuration](#configure-sandbox-collection).
 
@@ -54,7 +54,9 @@ curl 'https://app.daytona.io/api/organizations/ORGANIZATION_ID/otel-config' \
 }'
 ```
 
-All sandboxes automatically export their telemetry data to the specified OTLP endpoint.
+All sandboxes automatically export their telemetry data to the specified OTLP endpoint. Sandbox metrics, traces, and logs are each forwarded by default. To stop forwarding a signal, set `sandboxMetricsEnabled`, `sandboxTracesEnabled`, or `sandboxLogsEnabled` to `false` when you [update the OTEL configuration](./organizations.md#update-otel-configuration).
+
+Configure collector authentication in this organization setting, not in sandbox environment variables. Daytona's collector forwards the telemetry with these headers; this is separate from attaching runtime Secrets to a sandbox.
 
 ### Collected data
 
@@ -341,6 +343,8 @@ sandbox, err := client.Create(context.Background(), nil)
 ### Configure OTLP exporter
 
 The SDK uses standard OpenTelemetry environment variables for configuration.
+
+Set these variables in the trusted application process that initializes the SDK, alongside its `DAYTONA_API_KEY`. They configure the host's exporter, not the sandbox environment.
 
 ```bash
 # OTLP endpoint (without the /v1/traces path)

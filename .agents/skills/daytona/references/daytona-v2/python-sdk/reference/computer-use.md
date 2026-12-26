@@ -24,7 +24,6 @@
 - [ComputerUseReadyStatus](#computerusereadystatus)
 - [ComputerUseFailedStatus](#computerusefailedstatus)
 - [ComputerUseUnknownStatus](#computeruseunknownstatus)
-- [ComputerUseResolution](#computeruseresolution)
 - [ComputerUseRestartResponse](#computeruserestartresponse)
 - [ComputerUseProcessStatus](#computeruseprocessstatus)
 - [ComputerUseProcessRunningStatus](#computeruseprocessrunningstatus)
@@ -35,6 +34,7 @@
 - [ComputerUseAccessibilityBounds](#computeruseaccessibilitybounds)
 - [ComputerUseAccessibilityNode](#computeruseaccessibilitynode)
 - [ComputerUseRecording](#computeruserecording)
+- [ComputerUseResolution](#computeruseresolution)
 - [ComputerUseMouseButton](#computerusemousebutton)
 - [ComputerUseScrollDirection](#computerusescrolldirection)
 - [ComputerUseScreenshotFormat](#computerusescreenshotformat)
@@ -43,6 +43,7 @@
 - [ComputerUseA11yNameMatch](#computerusea11ynamematch)
 - [ComputerUseActivityStatus](#computeruseactivitystatus)
 - [ComputerUseDesktopState](#computerusedesktopstate)
+- [ComputerUseDesktopEnvironment](#computerusedesktopenvironment)
 - [ComputerUseDesktopFailureCode](#computerusedesktopfailurecode)
 - [ComputerUseStatusResponse](#computerusestatusresponse)
 - [ComputerUseLifecycleResponse](#computeruselifecycleresponse)
@@ -124,35 +125,65 @@ def recording() -> RecordingService
 
 ```python
 def restart(*,
-            resolution: ComputerUseResolution | None = None) -> ComputerUseRestartResponse
+            resolution: ComputerUseResolution | None = None,
+            environment: Literal['xfce', 'gnome'] | None = None) -> ComputerUseRestartResponse
 ```
 
-Restart the desktop, at `resolution` when given (kept for later
-starts). Omitted, it restarts at its current resolution. Linux sandboxes
-only: other platforms raise `UnsupportedOperationError` for a
-`resolution`.
+Restart the desktop and return once it is ready.
+
+`resolution` and `environment` work as in `start` and are kept for
+later starts; an omitted setting keeps the current selection. Use this to
+change a running desktop's settings. A concurrent restart with different
+settings raises `ConflictError`. With either setting, the SDK confirms
+it with one status read, as `start` does.
 
 #### ComputerUseService.start
 
 ```python
 def start(*,
-          resolution: ComputerUseResolution | None = None) -> ComputerUseLifecycleResponse
+          resolution: ComputerUseResolution | None = None,
+          environment: Literal['xfce', 'gnome'] | None = None) -> ComputerUseLifecycleResponse
 ```
 
 Start the desktop.
 
-`resolution` selects its size (1024x768, 1280x720 or 1920x1080) and is
-kept for later starts and restarts. Omitted, the desktop uses the
-resolution it last started at, or 1280x720. Starting a running desktop at
-a different resolution raises `ConflictError`; call `restart` with
-the new resolution instead. Linux sandboxes only: other platforms raise
-`UnsupportedOperationError` for a `resolution`.
+`resolution` selects its size (1024x768, 1280x720 or 1920x1080) and
+`environment` its Linux desktop environment (`xfce` or `gnome`);
+both are kept for later starts and restarts. An omitted setting reuses
+the last selection, or 1280x720 (1024x768 on Windows) and xfce if none
+was made. GNOME needs a system layer with GNOME (otherwise
+`UnsupportedOperationError`), at least 4 vCPUs and 8192 MiB
+(otherwise `BadRequestError`) and a successful preflight. Starting a
+running desktop with different settings raises `ConflictError`; call
+`restart` instead. macOS refuses both settings and Windows refuses
+`environment`, with `UnsupportedOperationError`, as does a Windows
+console that cannot change its resolution.
+
+With either setting, the SDK then reads the status once and raises
+`UnsupportedOperationError` when the desktop does not run the
+requested settings, since a guest that predates resolution selection
+accepts the request and ignores it. A status without a resolution is
+checked against the first display, and one without an environment
+means xfce, the only environment of guests that predate the selection.
+A guest with resolution selection but not environment selection refuses
+`environment` with `UnprocessableEntityError`. If the read fails,
+its error is raised although the start took effect; starting again with
+the same settings changes nothing.
 
 #### ComputerUseService.status
 
 ```python
 def status() -> ComputerUseStatusResponse
 ```
+
+Read the desktop state and its settings.
+
+`resolution` and, on Linux, `environment` are the running desktop's
+settings, otherwise the ones the next start uses. `resolution` is
+absent on macOS, and on Windows until the console is known to support
+resolution changes; `environment` on Windows and macOS; and both from
+guests that predate them. An environment this SDK does not know reads
+as `"unknown"`, with the reported value in `raw_environment`.
 
 #### ComputerUseService.stop
 
@@ -178,21 +209,47 @@ def __init__() -> None
 async def status() -> ComputerUseStatusResponse
 ```
 
+Read the desktop state and its settings.
+
+`resolution` and, on Linux, `environment` are the running desktop's
+settings, otherwise the ones the next start uses. `resolution` is
+absent on macOS, and on Windows until the console is known to support
+resolution changes; `environment` on Windows and macOS; and both from
+guests that predate them. An environment this SDK does not know reads
+as `"unknown"`, with the reported value in `raw_environment`.
+
 #### AsyncComputerUseService.start
 
 ```python
 async def start(*,
-                resolution: ComputerUseResolution | None = None) -> ComputerUseLifecycleResponse
+                resolution: ComputerUseResolution | None = None,
+                environment: Literal['xfce', 'gnome'] | None = None) -> ComputerUseLifecycleResponse
 ```
 
 Start the desktop.
 
-`resolution` selects its size (1024x768, 1280x720 or 1920x1080) and is
-kept for later starts and restarts. Omitted, the desktop uses the
-resolution it last started at, or 1280x720. Starting a running desktop at
-a different resolution raises `ConflictError`; call `restart` with
-the new resolution instead. Linux sandboxes only: other platforms raise
-`UnsupportedOperationError` for a `resolution`.
+`resolution` selects its size (1024x768, 1280x720 or 1920x1080) and
+`environment` its Linux desktop environment (`xfce` or `gnome`);
+both are kept for later starts and restarts. An omitted setting reuses
+the last selection, or 1280x720 (1024x768 on Windows) and xfce if none
+was made. GNOME needs a system layer with GNOME (otherwise
+`UnsupportedOperationError`), at least 4 vCPUs and 8192 MiB
+(otherwise `BadRequestError`) and a successful preflight. Starting a
+running desktop with different settings raises `ConflictError`; call
+`restart` instead. macOS refuses both settings and Windows refuses
+`environment`, with `UnsupportedOperationError`, as does a Windows
+console that cannot change its resolution.
+
+With either setting, the SDK then reads the status once and raises
+`UnsupportedOperationError` when the desktop does not run the
+requested settings, since a guest that predates resolution selection
+accepts the request and ignores it. A status without a resolution is
+checked against the first display, and one without an environment
+means xfce, the only environment of guests that predate the selection.
+A guest with resolution selection but not environment selection refuses
+`environment` with `UnprocessableEntityError`. If the read fails,
+its error is raised although the start took effect; starting again with
+the same settings changes nothing.
 
 #### AsyncComputerUseService.stop
 
@@ -204,13 +261,17 @@ async def stop() -> ComputerUseLifecycleResponse
 
 ```python
 async def restart(*,
-                  resolution: ComputerUseResolution | None = None) -> ComputerUseRestartResponse
+                  resolution: ComputerUseResolution | None = None,
+                  environment: Literal['xfce', 'gnome'] | None = None) -> ComputerUseRestartResponse
 ```
 
-Restart the desktop, at `resolution` when given (kept for later
-starts). Omitted, it restarts at its current resolution. Linux sandboxes
-only: other platforms raise `UnsupportedOperationError` for a
-`resolution`.
+Restart the desktop and return once it is ready.
+
+`resolution` and `environment` work as in `start` and are kept for
+later starts; an omitted setting keeps the current selection. Use this to
+change a running desktop's settings. A concurrent restart with different
+settings raises `ConflictError`. With either setting, the SDK confirms
+it with one status read, as `start` does.
 
 ## A11yService
 
@@ -484,6 +545,15 @@ Synchronous KeyboardService.
 def __init__() -> None
 ```
 
+#### KeyboardService.down
+
+```python
+def down(*, key: str) -> None
+```
+
+Press `key` (a modifier included) and hold it until `up`, or until the
+desktop stops or restarts. Pressing a key that is already held does nothing.
+
 #### KeyboardService.hotkey
 
 ```python
@@ -505,6 +575,14 @@ def type(*, text: str, delay: float | None = None) -> None
 ```
 
 Type `text`; `delay` is the pause between key presses in seconds.
+
+#### KeyboardService.up
+
+```python
+def up(*, key: str) -> None
+```
+
+Release a `key` held by `down`; releasing one that is not held does nothing.
 
 ## AsyncKeyboardService
 
@@ -534,6 +612,23 @@ async def key(*,
               modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> None
 ```
 
+#### AsyncKeyboardService.down
+
+```python
+async def down(*, key: str) -> None
+```
+
+Press `key` (a modifier included) and hold it until `up`, or until the
+desktop stops or restarts. Pressing a key that is already held does nothing.
+
+#### AsyncKeyboardService.up
+
+```python
+async def up(*, key: str) -> None
+```
+
+Release a `key` held by `down`; releasing one that is not held does nothing.
+
 #### AsyncKeyboardService.hotkey
 
 ```python
@@ -561,8 +656,29 @@ def click(*,
           x: int,
           y: int,
           button: ComputerUseMouseButton | None = None,
-          double: bool | None = None) -> ComputerUsePoint
+          double: bool | None = None,
+          clicks: int | None = None,
+          modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUsePoint
 ```
+
+Click at `x`, `y`.
+
+`clicks` (1 to 10) wins over `double`; `modifiers` are held for the
+clicks and released afterwards, except one already held by `keyboard.down()`.
+
+#### MouseService.down
+
+```python
+def down(*,
+         x: int | None = None,
+         y: int | None = None,
+         button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+```
+
+Press `button` and hold it until `up`, or until the desktop stops or restarts.
+
+With `x` and `y` (both or neither), the pointer moves there first. Pressing a
+button that is already held does nothing.
 
 #### MouseService.drag
 
@@ -572,8 +688,12 @@ def drag(*,
          start_y: int,
          end_x: int,
          end_y: int,
-         button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+         button: ComputerUseMouseButton | None = None,
+         modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUsePoint
 ```
+
+Drag from the start point to the end point; `modifiers` are held for the drag
+and released afterwards, except one already held by `keyboard.down()`.
 
 #### MouseService.move
 
@@ -594,8 +714,27 @@ def scroll(*,
            x: int,
            y: int,
            direction: ComputerUseScrollDirection,
-           amount: int | None = None) -> ComputerUseScrollResponse
+           amount: int | None = None,
+           modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUseScrollResponse
 ```
+
+Scroll at `x`, `y`: `up` / `down`, or `left` / `right` horizontally.
+
+`modifiers` are held for the scroll and released afterwards, except one already
+held by `keyboard.down()`.
+
+#### MouseService.up
+
+```python
+def up(*,
+       x: int | None = None,
+       y: int | None = None,
+       button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+```
+
+Release a `button` held by `down`; releasing one that is not held does nothing.
+
+With `x` and `y` (both or neither), the pointer moves there first.
 
 ## AsyncMouseService
 
@@ -628,8 +767,42 @@ async def click(*,
                 x: int,
                 y: int,
                 button: ComputerUseMouseButton | None = None,
-                double: bool | None = None) -> ComputerUsePoint
+                double: bool | None = None,
+                clicks: int | None = None,
+                modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUsePoint
 ```
+
+Click at `x`, `y`.
+
+`clicks` (1 to 10) wins over `double`; `modifiers` are held for the
+clicks and released afterwards, except one already held by `keyboard.down()`.
+
+#### AsyncMouseService.down
+
+```python
+async def down(*,
+               x: int | None = None,
+               y: int | None = None,
+               button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+```
+
+Press `button` and hold it until `up`, or until the desktop stops or restarts.
+
+With `x` and `y` (both or neither), the pointer moves there first. Pressing a
+button that is already held does nothing.
+
+#### AsyncMouseService.up
+
+```python
+async def up(*,
+             x: int | None = None,
+             y: int | None = None,
+             button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+```
+
+Release a `button` held by `down`; releasing one that is not held does nothing.
+
+With `x` and `y` (both or neither), the pointer moves there first.
 
 #### AsyncMouseService.drag
 
@@ -639,8 +812,12 @@ async def drag(*,
                start_y: int,
                end_x: int,
                end_y: int,
-               button: ComputerUseMouseButton | None = None) -> ComputerUsePoint
+               button: ComputerUseMouseButton | None = None,
+               modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUsePoint
 ```
+
+Drag from the start point to the end point; `modifiers` are held for the drag
+and released afterwards, except one already held by `keyboard.down()`.
 
 #### AsyncMouseService.scroll
 
@@ -649,8 +826,14 @@ async def scroll(*,
                  x: int,
                  y: int,
                  direction: ComputerUseScrollDirection,
-                 amount: int | None = None) -> ComputerUseScrollResponse
+                 amount: int | None = None,
+                 modifiers: Sequence[ComputerUseKeyboardModifier] | None = None) -> ComputerUseScrollResponse
 ```
+
+Scroll at `x`, `y`: `up` / `down`, or `left` / `right` horizontally.
+
+`modifiers` are held for the scroll and released afterwards, except one already
+held by `keyboard.down()`.
 
 ## RecordingService
 
@@ -954,6 +1137,9 @@ class ComputerUseNotStartedStatus()
 - `status` _Literal\['inactive'\] = 'inactive'_
 - `desktop` _Literal\['not_started'\] = 'not_started'_
 - `cause` _None = None_
+- `resolution` _Optional\[ComputerUseResolution\] = None_
+- `environment` _Optional\[ComputerUseDesktopEnvironment\] = None_
+- `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
 ## ComputerUseStartingStatus
@@ -968,6 +1154,9 @@ class ComputerUseStartingStatus()
 - `status` _Literal\['inactive'\] = 'inactive'_
 - `desktop` _Literal\['starting'\] = 'starting'_
 - `cause` _None = None_
+- `resolution` _Optional\[ComputerUseResolution\] = None_
+- `environment` _Optional\[ComputerUseDesktopEnvironment\] = None_
+- `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
 ## ComputerUseReadyStatus
@@ -982,6 +1171,9 @@ class ComputerUseReadyStatus()
 - `status` _Literal\['active'\] = 'active'_
 - `desktop` _Literal\['ready'\] = 'ready'_
 - `cause` _None = None_
+- `resolution` _Optional\[ComputerUseResolution\] = None_
+- `environment` _Optional\[ComputerUseDesktopEnvironment\] = None_
+- `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
 ## ComputerUseFailedStatus
@@ -996,6 +1188,9 @@ class ComputerUseFailedStatus()
 - `cause` _ComputerUseDesktopFailure_
 - `status` _Literal\['inactive'\] = 'inactive'_
 - `desktop` _Literal\['failed'\] = 'failed'_
+- `resolution` _Optional\[ComputerUseResolution\] = None_
+- `environment` _Optional\[ComputerUseDesktopEnvironment\] = None_
+- `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
 
 ## ComputerUseUnknownStatus
@@ -1018,21 +1213,10 @@ attached to the unrecognized state, when it sent one.
 - `status` _Literal\['unknown'\] = 'unknown'_
 - `desktop` _Literal\['unknown'\] = 'unknown'_
 - `cause` _Optional\[ComputerUseDesktopFailure\] = None_
+- `resolution` _Optional\[ComputerUseResolution\] = None_
+- `environment` _Optional\[ComputerUseDesktopEnvironment\] = None_
+- `raw_environment` _Optional\[str\] = None_
 - `extra_fields` _Optional\[Dict\[str, JsonValue\]\] = None_
-
-## ComputerUseResolution
-
-```python
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ComputerUseResolution()
-```
-
-A desktop resolution in pixels: 1024x768, 1280x720 or 1920x1080.
-
-**Attributes**:
-
-- `width` _int_
-- `height` _int_
 
 ## ComputerUseRestartResponse
 
@@ -1192,6 +1376,25 @@ class ComputerUseRecording()
 - `duration_seconds` _Optional\[float\] = None_
 - `size_bytes` _Optional\[int\] = None_
 
+## ComputerUseResolution
+
+```python
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ComputerUseResolution()
+```
+
+A desktop resolution in pixels: 1024x768, 1280x720 or 1920x1080.
+
+The running desktop's size, which `computer_use.start()` / `restart()`
+take; the settings a sandbox is created with are `DesktopConfig` /
+`DesktopResolution`. `DesktopConfig` also takes it as its
+`resolution`.
+
+**Attributes**:
+
+- `width` _int_
+- `height` _int_
+
 #### parse\_computer\_use\_status
 
 ```python
@@ -1217,7 +1420,7 @@ ComputerUseMouseButton = Literal['left', 'right', 'middle']
 ## ComputerUseScrollDirection
 
 ```python
-ComputerUseScrollDirection = Literal['up', 'down']
+ComputerUseScrollDirection = Literal['up', 'down', 'left', 'right']
 ```
 
 ## ComputerUseScreenshotFormat
@@ -1254,6 +1457,12 @@ ComputerUseActivityStatus = Literal['active', 'inactive', 'unknown']
 
 ```python
 ComputerUseDesktopState = Literal['not_started', 'starting', 'ready', 'failed', 'unknown']
+```
+
+## ComputerUseDesktopEnvironment
+
+```python
+ComputerUseDesktopEnvironment = Literal['xfce', 'gnome', 'unknown']
 ```
 
 ## ComputerUseDesktopFailureCode
