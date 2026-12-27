@@ -167,6 +167,7 @@ result, err := sandbox.Process.ExecuteCommand(ctx, "ls -la")
   - [func Base\(baseImage string\) \*DockerImage](https://www.daytona.io/docs/en<#Base>)
   - [func DebianSlim\(pythonVersion \*string\) \*DockerImage](https://www.daytona.io/docs/en<#DebianSlim>)
   - [func FromDockerfile\(dockerfile string\) \*DockerImage](https://www.daytona.io/docs/en<#FromDockerfile>)
+  - [func FromDockerfilePath\(path string, opts ...func\(\*options.FromDockerfilePath\)\) \(\*DockerImage, error\)](https://www.daytona.io/docs/en<#FromDockerfilePath>)
   - [func \(img \*DockerImage\) Add\(source, destination string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.Add>)
   - [func \(img \*DockerImage\) AddLocalDir\(localPath, remotePath string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.AddLocalDir>)
   - [func \(img \*DockerImage\) AddLocalFile\(localPath, remotePath string\) \*DockerImage](https://www.daytona.io/docs/en<#DockerImage.AddLocalFile>)
@@ -313,8 +314,8 @@ result, err := sandbox.Process.ExecuteCommand(ctx, "ls -la")
   - [func NewSandbox\(client \*Client, toolboxClient \*toolbox.APIClient, dto sandboxDTO, language types.CodeLanguage, subscriptionManager \*common.EventSubscriptionManager\) \*Sandbox](https://www.daytona.io/docs/en<#NewSandbox>)
   - [func \(s \*Sandbox\) Archive\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.Archive>)
   - [func \(s \*Sandbox\) CreateLspServer\(languageID types.LspLanguageID, pathToProject string\) \*LspServerService](https://www.daytona.io/docs/en<#Sandbox.CreateLspServer>)
-  - [func \(s \*Sandbox\) CreateSnapshot\(ctx context.Context, name string\) error](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshot>)
-  - [func \(s \*Sandbox\) CreateSnapshotWithTimeout\(ctx context.Context, name string, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshotWithTimeout>)
+  - [func \(s \*Sandbox\) CreateSnapshot\(ctx context.Context, name string, opts ...func\(\*options.CreateSnapshot\)\) error](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshot>)
+  - [func \(s \*Sandbox\) CreateSnapshotWithTimeout\(ctx context.Context, name string, timeout time.Duration, opts ...func\(\*options.CreateSnapshot\)\) error](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshotWithTimeout>)
   - [func \(s \*Sandbox\) Delete\(ctx context.Context\) error](https://www.daytona.io/docs/en<#Sandbox.Delete>)
   - [func \(s \*Sandbox\) DeleteAndWait\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>)
   - [func \(s \*Sandbox\) DeleteWithTimeout\(ctx context.Context, timeout time.Duration\) error](https://www.daytona.io/docs/en<#Sandbox.DeleteWithTimeout>)
@@ -948,8 +949,8 @@ if result.Error != nil {
 }
 
 // With options
-channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.environ['API_KEY'])",
-    options.WithEnv(map[string]string{"API_KEY": "secret"}),
+channels, err := sandbox.CodeInterpreter.RunCode(ctx, "import os; print(os.environ['APP_MODE'])",
+    options.WithEnv(map[string]string{"APP_MODE": "development"}),
     options.WithInterpreterTimeout(30*time.Second),
 )
 ```
@@ -1287,6 +1288,30 @@ WORKDIR /app`
 image := daytona.FromDockerfile(dockerfile)
 ```
 
+<a name="FromDockerfilePath"></a>
+### func FromDockerfilePath
+
+```go
+func FromDockerfilePath(path string, opts ...func(*options.FromDockerfilePath)) (*DockerImage, error)
+```
+
+FromDockerfilePath creates an Image from the Dockerfile at path.
+
+Unlike [FromDockerfile](https://www.daytona.io/docs/en<#FromDockerfile>), which takes Dockerfile text, this reads the file and uploads the sources of its COPY instructions as the build context. The Dockerfile's directory is the build context. Like Docker, files excluded by "\<Dockerfile name\>.dockerignore" next to the Dockerfile, or else by ".dockerignore" in the context, are not uploaded.
+
+Optional parameters can be configured using functional options:
+
+- \[options.WithStrictContext\]: Reject COPY sources, and the Dockerfile itself, when they resolve outside the build context
+
+Example:
+
+```
+image, err := daytona.FromDockerfilePath("./Dockerfile")
+if err != nil {
+    return err
+}
+```
+
 <a name="DockerImage.Add"></a>
 ### func \(\*DockerImage\) Add
 
@@ -1607,6 +1632,10 @@ When using [DockerImage.AddLocalFile](https://www.daytona.io/docs/en<#DockerImag
 type DockerImageContext struct {
     SourcePath  string // Local path to the file or directory
     ArchivePath string // Path within the build context archive
+    // DockerignorePath is the .dockerignore of the build context the source belongs to. Entries
+    // it excludes are not uploaded. It is empty for [DockerImage.AddLocalFile] and
+    // [DockerImage.AddLocalDir], which upload everything.
+    DockerignorePath string
 }
 ```
 
@@ -4510,6 +4539,8 @@ func (r *RecordingService) Get(ctx context.Context, id string) (*toolbox.Recordi
 
 Get gets details of a specific recording by ID.
 
+While the status is "recording" the recording is live, so do not use its file yet. A recording whose capture failed is still returned, with status "failed". Check a recording's status as described on [RecordingService.Stop](https://www.daytona.io/docs/en<#RecordingService.Stop>) before using its file.
+
 Parameters:
 
 - id: The ID of the recording to retrieve
@@ -4537,6 +4568,8 @@ func (r *RecordingService) List(ctx context.Context) (*toolbox.ListRecordingsRes
 
 List lists all recordings \(active and completed\).
 
+A recording that did not complete cleanly stays in the list with status "failed". A recording with status "recording" is still live. Check a recording's status as described on [RecordingService.Stop](https://www.daytona.io/docs/en<#RecordingService.Stop>) before using its file.
+
 Example:
 
 ```
@@ -4560,6 +4593,16 @@ func (r *RecordingService) Start(ctx context.Context, label *string) (*toolbox.R
 ```
 
 Start starts a new screen recording session.
+
+Start returns once the screen is being captured. When the screen cannot be captured, for example with no X display or no active Windows console session, it returns an error that matches ErrConflict \(HTTP 409\) of the SDK's errors package, github.com/daytona/clients/sdk\-go/pkg/errors, with Code "RECORDING\_CAPTURE\_FAILED"; the message carries the underlying error. A recording whose capture fails after it started is reported with status "failed" by Stop, Get and List.
+
+```
+// sdkerrors "github.com/daytona/clients/sdk-go/pkg/errors"
+var de *sdkerrors.DaytonaError
+if errors.As(err, &de) && de.Code == "RECORDING_CAPTURE_FAILED" {
+    // the screen cannot be captured in this sandbox
+}
+```
 
 Parameters:
 
@@ -4588,6 +4631,8 @@ func (r *RecordingService) Stop(ctx context.Context, id string) (*toolbox.Record
 
 Stop stops an active screen recording session.
 
+A successful return does not mean the file is usable: check the status first. Only a "completed" recording has a usable file at its file path. "failed" means the recording did not complete cleanly \(ffmpeg ended on its own, exited with an error or had to be killed\), and its file may be partial or unplayable. Treat any other value as not usable. Older sandbox daemons return a not\-found error instead when the recording's capture had already ended on its own.
+
 Parameters:
 
 - id: The ID of the recording to stop
@@ -4598,6 +4643,9 @@ Example:
 result, err := cu.Recording().Stop(ctx, recordingID)
 if err != nil {
     return err
+}
+if result.GetStatus() != "completed" {
+    return fmt.Errorf("recording %s ended with status %s", result.GetId(), result.GetStatus())
 }
 fmt.Printf("Recording stopped: %v seconds\n", result.GetDurationSeconds())
 fmt.Printf("Saved to: %s\n", result.GetFilePath())
@@ -4803,12 +4851,14 @@ defer lsp.Stop(ctx)
 ### func \(\*Sandbox\) CreateSnapshot
 
 ```go
-func (s *Sandbox) CreateSnapshot(ctx context.Context, name string) error
+func (s *Sandbox) CreateSnapshot(ctx context.Context, name string, opts ...func(*options.CreateSnapshot)) error
 ```
 
 CreateSnapshot creates a snapshot from the current state of the sandbox with a default timeout of 60 seconds.
 
-This captures the sandbox's filesystem into a reusable snapshot that can be used to create new sandboxes. The sandbox will temporarily enter a 'snapshotting' state and return to its previous state when complete.
+The snapshot captures the Sandbox's filesystem and can be used to create new Sandboxes. The Sandbox temporarily enters the "snapshotting" state and returns to its previous state when complete.
+
+By default, the snapshot captures only the filesystem, and a VM Sandbox generally needs to be stopped first. Set \[options.WithIncludeMemory\] to true to also capture memory. This requires a running Windows or Linux VM Sandbox without a GPU. Container Sandboxes do not support memory snapshots.
 
 Example:
 
@@ -4823,15 +4873,26 @@ if err != nil {
 ### func \(\*Sandbox\) CreateSnapshotWithTimeout
 
 ```go
-func (s *Sandbox) CreateSnapshotWithTimeout(ctx context.Context, name string, timeout time.Duration) error
+func (s *Sandbox) CreateSnapshotWithTimeout(ctx context.Context, name string, timeout time.Duration, opts ...func(*options.CreateSnapshot)) error
 ```
 
 CreateSnapshotWithTimeout creates a snapshot from the current state of the sandbox with a custom timeout. 0 means no timeout.
+
+As with [Sandbox.CreateSnapshot](https://www.daytona.io/docs/en<#Sandbox.CreateSnapshot>), memory is excluded by default. Use \[options.WithIncludeMemory\] only for a running Windows or Linux VM Sandbox without a GPU.
 
 Example:
 
 ```
 err := sandbox.CreateSnapshotWithTimeout(ctx, "my-snapshot", 2*time.Minute)
+if err != nil {
+    return err
+}
+
+// Running VM Sandbox, with memory
+err = sandbox.CreateSnapshotWithTimeout(ctx, "with-memory", 5*time.Minute, options.WithIncludeMemory(true))
+if err != nil {
+    return err
+}
 ```
 
 <a name="Sandbox.Delete"></a>
@@ -4841,9 +4902,9 @@ err := sandbox.CreateSnapshotWithTimeout(ctx, "my-snapshot", 2*time.Minute)
 func (s *Sandbox) Delete(ctx context.Context) error
 ```
 
-Delete deletes the sandbox with a default timeout of 60 seconds.
+Delete requests deletion of the sandbox and returns without waiting for it to be destroyed. The API call has a default timeout of 60 seconds.
 
-The method issues the delete API call and returns immediately without waiting for the sandbox to reach the "destroyed" state. This matches the historical behavior. Use [Sandbox.DeleteAndWait](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>) to block until destruction.
+The method returns as soon as the deletion request is accepted, so the sandbox can still be returned by [Client.Get](https://www.daytona.io/docs/en<#Client.Get>) and [Client.List](https://www.daytona.io/docs/en<#Client.List>) for a short time. Use [Sandbox.DeleteAndWait](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>) to block until the sandbox reaches the "destroyed" state.
 
 Example:
 
@@ -4873,7 +4934,7 @@ err := sandbox.DeleteAndWait(ctx, 60*time.Second)
 func (s *Sandbox) DeleteWithTimeout(ctx context.Context, timeout time.Duration) error
 ```
 
-DeleteWithTimeout deletes the sandbox with a custom timeout for the API call. 0 means no timeout.
+DeleteWithTimeout requests deletion of the sandbox, with a custom timeout for the API call, and returns without waiting for it to be destroyed. 0 means no timeout.
 
 Like [Sandbox.Delete](https://www.daytona.io/docs/en<#Sandbox.Delete>), this returns as soon as the API call completes without waiting for the "destroyed" state. Use [Sandbox.DeleteAndWait](https://www.daytona.io/docs/en<#Sandbox.DeleteAndWait>) to block until destruction.
 
@@ -5014,6 +5075,10 @@ GetMetrics returns historical time\-series resource usage metrics for the sandbo
 
 A nil start defaults to the sandbox creation time; a nil end defaults to the current time. Samples are returned ordered ascending by timestamp.
 
+When the deployment runs a dedicated Analytics API, metrics are fetched from it directly; otherwise they are fetched through the control\-plane telemetry proxy. For the current usage of a running sandbox, use GetMetricsLatest, which reads the live sample from the sandbox daemon and does not go through the Analytics API.
+
+An error matching errors.ErrNotFound means the sandbox was not found, for example because it has been deleted; retrying does not help. An error matching errors.ErrRateLimit means the request was rate limited, for example its access check on a burst of first calls across many sandboxes; retry after the delay in the error's Retry\-After header. An error matching errors.ErrAuthentication means the API key or token was not accepted.
+
 Example:
 
 ```
@@ -5035,7 +5100,7 @@ func (s *Sandbox) GetMetricsLatest(ctx context.Context) (SandboxMetrics, error)
 
 GetMetricsLatest returns the most recent resource usage sample directly from the sandbox daemon.
 
-Unlike GetMetrics, which returns aggregated historical samples, this returns the single current reading without going through the telemetry backend.
+Unlike GetMetrics, which returns aggregated historical samples, this returns the single current reading without going through the telemetry backend, so it is the reliable call for the current CPU, memory and disk usage of a running sandbox.
 
 Example:
 
@@ -5358,7 +5423,7 @@ func (s *Sandbox) Start(ctx context.Context) error
 
 Start starts the sandbox with a default timeout of 60 seconds.
 
-If the sandbox is already running, this is a no\-op. For custom timeout, use [Sandbox.StartWithTimeout](https://www.daytona.io/docs/en<#Sandbox.StartWithTimeout>).
+If the sandbox is already running, this is a no\-op. Resuming a Windows or Linux VM Sandbox can take minutes, longer than the 60\-second default. Use [Sandbox.StartWithTimeout](https://www.daytona.io/docs/en<#Sandbox.StartWithTimeout>) with a longer timeout for VMs.
 
 Example:
 
@@ -5379,12 +5444,13 @@ func (s *Sandbox) StartWithTimeout(ctx context.Context, timeout time.Duration) e
 
 StartWithTimeout starts the sandbox with a custom timeout.
 
-The method blocks until the sandbox reaches the "started" state or the timeout is exceeded. 0 means no timeout.
+The method blocks until the sandbox reaches the "started" state or the timeout is exceeded. 0 means no timeout. Resuming a Windows or Linux VM Sandbox can take minutes, so pass a longer timeout than the 60\-second default of [Sandbox.Start](https://www.daytona.io/docs/en<#Sandbox.Start>).
 
 Example:
 
 ```
-err := sandbox.StartWithTimeout(ctx, 2*time.Minute)
+// VM Sandboxes can take minutes to resume.
+err := sandbox.StartWithTimeout(ctx, 5*time.Minute)
 if err != nil {
     return err
 }
@@ -5444,6 +5510,17 @@ func (s *Sandbox) UpdateNetworkSettings(ctx context.Context, settings apiclient.
 
 UpdateNetworkSettings updates outbound network policy for this sandbox on the runner \(for example block all traffic, restore general internet access, or apply a CIDR allow list\) without stopping the sandbox.
 
+Set OutboundProxyUrl to replace the outbound proxy of a sandbox created with one, for example to rotate its credentials, or to an empty string to remove it \(the sandbox then egresses directly\). Removal is permanent for the sandbox, so to switch proxies send the new URL instead. A proxy cannot be added to a sandbox created without one. On supported runners a running sandbox switches without a restart; otherwise, and for a stopped or archived sandbox, the new URL is used from the next start. It can be combined with the other fields; such a call is not atomic: if it fails, the other fields may or may not have been applied. Retrying the same call is safe. A blank \(whitespace\-only\) value is refused. While the runner applies the new URL, other changes to the sandbox may be refused with a conflict; retry them.
+
+Example:
+
+```
+// Rotate the proxy credentials
+err := sandbox.UpdateNetworkSettings(ctx, apiclient.UpdateSandboxNetworkSettings{
+	OutboundProxyUrl: apiclient.PtrString("http://user:new-pass@proxy.example.com:3128"),
+})
+```
+
 <a name="Sandbox.UpdateSecrets"></a>
 ### func \(\*Sandbox\) UpdateSecrets
 
@@ -5455,7 +5532,9 @@ UpdateSecrets replaces the set of vault secrets mounted in this sandbox.
 
 Each key is an environment variable name and each value is the name of an existing organization secret \(see the Secrets field on \[types.SandboxBaseParams\]\). Pass an empty map to detach all secrets; a nil map is rejected so an uninitialized map can't detach them by accident.
 
-Attached, detached, and rotated secrets take effect for outbound requests within seconds. New environment variables only become visible to processes spawned after the update, and a sandbox created without any secrets must be restarted before newly attached secrets work.
+The sandbox receives placeholders, substituted only in HTTPS request headers to allowed hosts. Secrets created with omitted or empty Hosts permit any HTTPS destination. Set a narrow list of exact provider hostnames for every secret. See \[types.Secret\] for supported transports and restrictions. Provision secrets from a trusted host or the dashboard before mounting them. Every referenced secret name must already exist in the organization.
+
+Live environment updates are best\-effort. If the runner cannot apply an update, restart the sandbox to apply the persisted changes. New environment variables only become visible to processes spawned after the update, and a sandbox created without any secrets must be restarted before newly attached secrets work.
 
 <a name="Sandbox.UploadURL"></a>
 ### func \(\*Sandbox\) UploadURL
@@ -5838,7 +5917,7 @@ Returns \[types.ScreenshotResponse\] with the captured image.
 
 SecretService provides organization\-scoped secret management operations.
 
-SecretService enables creating, listing, retrieving, updating, and deleting secrets. A secret stores a write\-only plaintext value that is never returned by the API. Secrets can be referenced when creating a sandbox \(see the Secrets field on \[types.SandboxBaseParams\]\); the env var injected into the sandbox holds the secret's opaque placeholder, which is resolved to the real value only for the secret's allowed hosts. Access through [Client.Secret](https://www.daytona.io/docs/en<#Client>).
+SecretService enables creating, listing, retrieving, updating, and deleting secrets. A secret stores a write\-only plaintext value that is never returned by the API. Provision secrets from a trusted host or the dashboard, and keep Daytona client credentials on the trusted host, not in the sandbox. Reference existing secret names through \[types.SandboxBaseParams.Secrets\]. The sandbox receives opaque placeholders, substituted only in HTTPS request headers to allowed hosts. Secrets created with omitted or empty Hosts permit any HTTPS destination. Set a narrow list of exact provider hostnames for every secret. See \[types.Secret\] for supported transports and host restrictions. Access through [Client.Secret](https://www.daytona.io/docs/en<#Client>).
 
 Example:
 
@@ -6019,7 +6098,7 @@ Example:
 newValue := "sk-ant-rotated-..."
 secret, err := client.Secret.Update(ctx, secretID, &types.UpdateSecretParams{
     Value: &newValue,
-    Hosts: []string{"api.anthropic.com", "*.anthropic.com"},
+    Hosts: []string{"api.anthropic.com"},
 })
 if err != nil {
     return err

@@ -77,8 +77,8 @@ instead. `dir()` sorts the result, so position costs nothing.
   `src/phoenix/server/api/input_types/MediaContentInput.py`
 - media inside a playground message → `src/phoenix/server/api/helpers/message_media.py`
 - shared GraphQL media selection → `app/src/utils/mediaContentPartFragment.ts`
-- playground media state and controls → `app/src/pages/playground/playgroundMedia.ts`,
-  `app/src/pages/playground/media/`
+- playground media state and controls → `js/app/src/components/playground/playgroundMedia.ts`,
+  `js/app/src/components/playground/media/`
 - prompt and trace rendering → `app/src/components/prompt/media/`,
   `app/src/pages/trace/span/media/`
 - fork-only make targets → `mk/fork.mk`
