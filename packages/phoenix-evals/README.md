@@ -23,6 +23,8 @@ Phoenix Evals provides **lightweight, composable building blocks** for writing a
 
 ## Installation
 
+Phoenix Evals requires Python 3.11 or later (`>=3.11, <3.16`). On an older Python, `pip` installs the last compatible release, if there is one, instead of the newest one.
+
 Install Phoenix Evals 2.0 using pip:
 
 ```shell
@@ -209,4 +211,3 @@ Join our community to connect with thousands of AI builders:
 - 🐞 Report bugs with [GitHub Issues](https://github.com/Arize-ai/phoenix/issues).
 - 𝕏 Follow us on [𝕏](https://twitter.com/ArizePhoenix).
 - 💼 Follow us on [LinkedIn](https://www.linkedin.com/showcase/113218220).
-- 🗺️ Check out our [roadmap](https://github.com/orgs/Arize-ai/projects/45) to see where we're heading next.

@@ -100,10 +100,20 @@ static fromDockerfile(path: string, options?: {
 
 Creates an Image from an existing Dockerfile.
 
+The Dockerfile's directory is the build context. Like Docker, files excluded by
+`<Dockerfile name>.dockerignore` next to the Dockerfile, or else by `.dockerignore` in the
+context, are not uploaded.
+
 **Parameters**:
 
 - `path` _string_ - The path to the Dockerfile.
-- `options?` _###### strictContext?_ - `boolean`
+- `options?` _Options for reading the Dockerfile._
+- `strictContext?` _boolean_ - When true, a COPY source that resolves outside the
+    Dockerfile's directory is rejected instead of read. An unquoted glob is the exception: its
+    matches outside the directory are left out without an error, with or without this option. The
+    Dockerfile itself is covered too: a Dockerfile that resolves outside its own directory, for
+    example a symbolic link to a file elsewhere, is rejected before it is read. Sources that
+    legitimately live elsewhere belong in addLocalFile or addLocalDir.
 
 
 **Returns**:
@@ -210,7 +220,8 @@ Extends an image with arbitrary Dockerfile-like commands.
 **Parameters**:
 
 - `dockerfileCommands` _string\[\]_ - The commands to add to the Dockerfile.
-- `contextDir?` _string_ - The path to the context directory.
+- `contextDir?` _string_ - The path to the context directory. Files excluded by its
+    `.dockerignore` are not uploaded.
 - `options?` _###### strictContext?_ - `boolean`
 
 
@@ -413,7 +424,10 @@ Represents a context file to be added to the image.
 **Properties**:
 
 - `archivePath` _string_ - The path inside the archive file in object storage.
+- `dockerignorePath?` _string_ - The `.dockerignore` of the build context the source belongs to.
+    Entries it excludes are not uploaded.
 - `sourcePath` _string_ - The path to the source file or directory.
+
 ## PipInstallOptions
 
 Options for the pip install command.
@@ -426,11 +440,10 @@ Options for the pip install command.
 - `indexUrl?` _string_ - The index URL to use for the pip install command.
 - `pre?` _boolean_ - Whether to install pre-release versions.
 
-
-
 ### Extended by
 
 - `PyprojectOptions`
+
 ## PyprojectOptions
 
 Options for the pip install command from a pyproject.toml file.
@@ -448,7 +461,6 @@ Options for the pip install command from a pyproject.toml file.
 - `optionalDependencies?` _string\[\]_ - The optional dependencies to install.
 - `pre?` _boolean_ - Whether to install pre-release versions.
     - _Inherited from_: `PipInstallOptions.pre`
-
 
 **Extends:**
 

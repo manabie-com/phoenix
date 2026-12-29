@@ -11,7 +11,9 @@ import { UserDisplay } from "@phoenix/components/user/UserDisplay";
 import { isAnnotatorKind } from "@phoenix/constants";
 import { floatFormatter } from "@phoenix/utils/numberFormatUtils";
 
+import { DecisionAnnotationDetails } from "./AnnotationDetailsContent";
 import { hasAnnotationValue } from "./annotationUtils";
+import { EvaluatorTraceLinkButton } from "./EvaluatorTraceLinkButton";
 import {
   getOptimizationValueFromConfig,
   type AnnotationOptimizationConfig,
@@ -216,8 +218,19 @@ function AnnotationDetailsListItem({
               maxWidth="160px"
               color="text-500"
             />
+            {annotation.evaluatorTraceId ? (
+              <View flex="none">
+                <EvaluatorTraceLinkButton
+                  evaluatorTraceId={annotation.evaluatorTraceId}
+                  showTooltip={false}
+                />
+              </View>
+            ) : null}
           </Flex>
         </Flex>
+        {annotation.decision ? (
+          <DecisionAnnotationDetails decision={annotation.decision} />
+        ) : null}
         {annotation.explanation ? (
           <Truncate maxLines={3} title={annotation.explanation}>
             <Text color="text-500">{annotation.explanation}</Text>

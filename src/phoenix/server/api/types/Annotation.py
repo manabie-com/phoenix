@@ -1,21 +1,77 @@
+from collections.abc import Mapping
 from datetime import datetime
-from typing import TYPE_CHECKING, Annotated, Optional
+from typing import TYPE_CHECKING, Annotated, Any, Optional
 
 import strawberry
 from strawberry.scalars import JSON
 from strawberry.types import Info
 
 from phoenix.server.api.context import Context
+from phoenix.server.online_eval.tracing import EVALUATOR_TRACE_ID_METADATA_KEY
 
 from .AnnotationSource import AnnotationSource
 from .AnnotatorKind import AnnotatorKind
 
 if TYPE_CHECKING:
+    from .DecisionAnnotation import DecisionAnnotation
     from .User import User
+
+EVALUATOR_TRACE_ID_FIELD_DESCRIPTION = (
+    "The OpenTelemetry trace ID of the evaluator run that produced the annotation, "
+    "when an evaluator recorded one; null otherwise. The trace may no longer exist."
+)
+
+
+def get_evaluator_trace_id(*, metadata: Any) -> Optional[str]:
+    """Read the evaluator trace ID from an annotation's metadata.
+
+    Args:
+        metadata: The annotation's metadata.
+
+    Returns:
+        The trace ID, or None when the metadata holds no non-empty string under the key.
+    """
+    if not isinstance(metadata, Mapping):
+        return None
+    trace_id = metadata.get(EVALUATOR_TRACE_ID_METADATA_KEY)
+    if not isinstance(trace_id, str) or not trace_id:
+        return None
+    return trace_id
 
 
 @strawberry.interface
-class Annotation:
+class AnnotationMetadataMixin:
+    async def _metadata(self, info: Info[Context, None]) -> Any:
+        raise NotImplementedError
+
+    @strawberry.field(description="Metadata about the annotation.")  # type: ignore
+    async def metadata(
+        self,
+        info: Info[Context, None],
+    ) -> JSON:
+        return JSON(await self._metadata(info))
+
+    @strawberry.field(
+        description=(
+            "The decision judge's result, typed, when the metadata holds one in Phoenix's "
+            "decision format; null otherwise."
+        )
+    )  # type: ignore
+    async def decision(
+        self,
+        info: Info[Context, None],
+    ) -> Optional[Annotated["DecisionAnnotation", strawberry.lazy(".DecisionAnnotation")]]:
+        # Imported here: the decision clients import the chat clients, which import
+        # the annotation types.
+        from phoenix.server.api.types.DecisionAnnotation import (
+            decision_annotation_from_metadata,
+        )
+
+        return decision_annotation_from_metadata(await self._metadata(info))
+
+
+@strawberry.interface
+class Annotation(AnnotationMetadataMixin):
     @strawberry.field(description="Name of the annotation, e.g. 'helpfulness' or 'relevance'.")  # type: ignore
     async def name(
         self,
@@ -53,13 +109,6 @@ class Annotation:
         self,
         info: Info[Context, None],
     ) -> Optional[str]:
-        raise NotImplementedError
-
-    @strawberry.field(description="Metadata about the annotation.")  # type: ignore
-    async def metadata(
-        self,
-        info: Info[Context, None],
-    ) -> JSON:
         raise NotImplementedError
 
     @strawberry.field(description="The source of the annotation.")  # type: ignore
