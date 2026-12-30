@@ -2,16 +2,16 @@
 
 Start managing your sandboxes with Daytona.
 
-Daytona is secure and elastic cloud infrastructure built for autonomous agents.
+Daytona is the secure and elastic cloud infrastructure built for autonomous agents.
 
 Daytona provides **computers for agents** — [sandboxes](../platform/sandboxes.md) — virtual machines with hardware isolation, a dedicated kernel, filesystem, network, and allocated CPU cores, RAM, and disk.
 
 Sandboxes are the core component of the Daytona platform and provide compute for agents. A sandbox is a virtual machine that an agent uses to run code, edit files, and use its tools. Built on OCI/Docker compatibility and massive parallelization, sandboxes deliver consistent, predictable runtimes for AI, autonomous agents, and reinforcement learning.
 
-- [Linux](./linux-sandboxes.md): Run code from AI agents, coding agents, reinforcement learning environments, and users in Firecracker microVMs.
-- [Windows](../platform/windows-sandboxes.md): Run Windows virtual machines from a prepared base image or from an image of another Windows sandbox.
-- [macOS](./macos-sandboxes.md): Build, test, and automate software that needs macOS, Xcode, or the iPhone simulator on dedicated Apple silicon.
-- [GPU](../platform/gpu-sandboxes.md): Run model inference, training, fine-tuning, and reinforcement learning on Linux sandboxes with dedicated GPUs.
+- [Linux](./linux-sandboxes.md)
+- [Windows](../platform/windows-sandboxes.md)
+- [macOS](./macos-sandboxes.md)
+- [GPU](./gpu-sandboxes.md)
 
 ## Get started
 
@@ -83,7 +83,7 @@ Daytona provides addresses, credentials, SDKs, APIs, and machine-readable docs f
 | **API**            | https://api.daytona.com, [Platform](../api/README.md#daytona-api) ([OpenAPI](https://www.daytona.com/docs/openapi.json)) |
 | **Toolbox**        | [Toolbox](../platform/sandboxes.md#toolbox), [Toolbox API](../api/README.md#toolbox-api) ([OpenAPI](https://www.daytona.com/docs/toolbox-openapi.json))                                                                                                                                                                   |
 | **Authentication** | [API keys](./authentication.md#get-an-api-key), [Environment variables](./authentication.md#environment-variables)                                                                                                                                           |
-| **Sandboxes**      | [Linux](./linux-sandboxes.md), [Windows](../platform/windows-sandboxes.md), [macOS](./macos-sandboxes.md), [GPU](../platform/gpu-sandboxes.md)                                                                                                         |
+| **Sandboxes**      | [Linux](./linux-sandboxes.md), [Windows](../platform/windows-sandboxes.md), [macOS](./macos-sandboxes.md), [GPU](./gpu-sandboxes.md)                                                                                                         |
 | **SDKs**           | [TypeScript](../typescript-sdk/README.md), [Python](./README.md), [Go](../go-sdk/README.md)                                                                                                                                                     |
 | **CLI**            | [Mac/Linux/Windows](../cli/README.md)                                                                                                                                                                                                         |
 | **Skills**         | [Agent Skills](../platform/agent-skills.md)                                                                                                                                                                                                     |

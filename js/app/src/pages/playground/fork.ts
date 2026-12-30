@@ -12,7 +12,7 @@ export {
   orderedMessageContent,
   spanMessageParts,
   withMediaVariableValues,
-} from "./playgroundMedia";
+} from "@phoenix/components/playground/playgroundMedia";
 export {
   rawSpanInputMessages,
   withRawSpanInputMedia,
