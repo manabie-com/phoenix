@@ -157,6 +157,7 @@ const OPENAI_COMPATIBLE_PROVIDERS: ReadonlySet<ModelProvider> = new Set([
   "TOGETHER",
   "ZAI",
   "META",
+  "OPENROUTER",
 ]);
 
 function convertAttributeToolCall({

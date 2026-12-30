@@ -89,6 +89,7 @@ class PromptVersion(PromptMessagesMixin):
             "TOGETHER",
             "ZAI",
             "META",
+            "OPENROUTER",
             "TYPESAFE",
         ] = "OPENAI",
         template_format: Literal["F_STRING", "MUSTACHE", "NONE"] = "MUSTACHE",
@@ -136,6 +137,7 @@ class PromptVersion(PromptMessagesMixin):
             "TOGETHER",
             "ZAI",
             "META",
+            "OPENROUTER",
             "TYPESAFE",
         ] = model_provider
         self._template_format: Literal["F_STRING", "MUSTACHE", "NONE"] = template_format
@@ -246,6 +248,11 @@ class PromptVersion(PromptMessagesMixin):
             self._invocation_parameters = v1.PromptMetaInvocationParameters(
                 type="meta",
                 meta=v1.PromptMetaInvocationParametersContent(),
+            )
+        elif model_provider == "OPENROUTER":
+            self._invocation_parameters = v1.PromptOpenAIInvocationParameters(
+                type="openai",
+                openai=v1.PromptOpenAIInvocationParametersContent(),
             )
         elif model_provider == "TYPESAFE":
             # Decision models have no chat prompt; the server rejects them too.
@@ -621,6 +628,7 @@ def _to_sdk(
         "TOGETHER",
         "ZAI",
         "META",
+        "OPENROUTER",
         "TYPESAFE",
     ],
 ) -> SDK:
@@ -657,6 +665,8 @@ def _to_sdk(
     if model_provider == "ZAI":
         return "openai"
     if model_provider == "META":
+        return "openai"
+    if model_provider == "OPENROUTER":
         return "openai"
     if model_provider == "TYPESAFE":
         # Decision models answer typed questions; there is no chat SDK to format for.

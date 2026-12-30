@@ -56,8 +56,8 @@ dependencies = [
   "arize-phoenix-sqlean>=0.2.1",
   "cachetools",
   "python-multipart",  # see https://www.starlette.io/#dependencies
-  "arize-phoenix-evals>=5.1.1",
-  "arize-phoenix-otel>=0.17.3",
+  "arize-phoenix-evals>=5.2.0",
+  "arize-phoenix-otel>=0.17.5",
   "fastapi>=0.142.0",  # 0.142 adds native OpenTelemetry support
   "fastmcp-slim[client,server]>=4.2.6,<5",  # client: pydantic-ai's MCPToolset, used by the agent assistant. server: the in-process MCP server mounted at /mcp.
   # Code-mode sandbox. Direct, not via fastmcp's `code-mode` extra, whose exact `pydantic-monty` pin conflicts and would ship in wheel metadata.
@@ -481,7 +481,7 @@ script_location = "src/phoenix/db/migrations"  # enables `uv run alembic <comman
 [tool.uv]
 # The lower bound is the exact uv that writes uv.lock: CI installs it with
 # setup-uv resolution-strategy "lowest", and scripts/uv.sh runs it locally.
-# Newer 0.12.x releases work for everything else.
+# Newer 0.13.x releases work for everything else.
 required-version = ">=0.13.7,<0.14"
 exclude-newer = "3 days"
 # Exempt our own packages from the `exclude-newer` window so freshly published
