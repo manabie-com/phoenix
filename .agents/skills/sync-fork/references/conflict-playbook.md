@@ -98,7 +98,7 @@ content list back to text for the span attributes.
 
 `PlaygroundChatTemplate.tsx` (34 lines), `fetchPlaygroundPrompt.ts` (25) and
 `playgroundUtils.ts` (13) carry the most. The substance already sits in fork-owned modules —
-`app/src/pages/playground/playgroundMedia.ts`, `media/useMessageMedia.ts`,
+`js/app/src/components/playground/playgroundMedia.ts`, `media/useMessageMedia.ts`,
 `media/MessageMediaButtons.tsx`, `app/src/utils/mediaContentPartFragment.ts` — so what
 remains in upstream files is call sites, JSX props, and GraphQL fragment spreads that cannot
 move without restructuring upstream's components.

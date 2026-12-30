@@ -1,4 +1,5 @@
 # type: ignore
+import asyncio
 import json
 import warnings
 from typing import Any, Dict, List, Optional
@@ -1939,6 +1940,28 @@ class TestEvaluateDataframe:
         assert len(exec_details[1]["exceptions"]) > 0
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("concurrency", [0, -1])
+    async def test_async_evaluate_dataframe_rejects_nonpositive_concurrency(
+        self, concurrency: int
+    ) -> None:
+        from phoenix.evals import async_evaluate_dataframe
+
+        @create_evaluator(name="text_length", kind="code")
+        def text_length(text: str) -> int:
+            return len(text)
+
+        with pytest.raises(ValueError, match="concurrency must be at least 1"):
+            await asyncio.wait_for(
+                async_evaluate_dataframe(
+                    dataframe=pd.DataFrame({"text": ["hello"]}),
+                    evaluators=[text_length],
+                    concurrency=concurrency,
+                    hide_tqdm_bar=True,
+                ),
+                timeout=1,
+            )
+
+    @pytest.mark.asyncio
     async def test_async_evaluate_dataframe_with_failures(self):
         """Test async_evaluate_dataframe handles evaluation failures gracefully without crashing."""
         from phoenix.evals.evaluators import async_evaluate_dataframe
@@ -2039,6 +2062,46 @@ class TestEvaluateDataframe:
                 assert score is None
             else:
                 assert score["score"] == float(len(text))
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("run_async", [False, True], ids=["sync", "async"])
+    async def test_rerun_clears_criterion_scores_when_every_row_fails(self, run_async: bool):
+        """A multi-criteria evaluator's per-criterion score columns are reset on re-evaluation."""
+        from phoenix.evals import async_evaluate_dataframe
+
+        llm = MockLLM()
+        evaluator = ClassificationEvaluator(
+            name="review",
+            llm=llm,
+            prompt_template="review: {text}",
+            choices=[
+                Criterion(name="helpful", instruction="qa", labels={"yes": None, "no": None}),
+                Criterion(name="accurate", instruction="qb", labels={"yes": None, "no": None}),
+            ],
+        )
+
+        async def evaluate(dataframe: pd.DataFrame) -> pd.DataFrame:
+            options: Dict[str, Any] = dict(
+                dataframe=dataframe,
+                evaluators=[evaluator],
+                exit_on_error=False,
+                max_retries=0,
+                hide_tqdm_bar=True,
+            )
+            if run_async:
+                return await async_evaluate_dataframe(**options)
+            return evaluate_dataframe(**options)
+
+        first = await evaluate(pd.DataFrame({"text": ["first", "second"]}))
+        assert [score["label"] for score in first["helpful_score"]] == ["yes", "yes"]
+
+        llm.generate_classifications = MagicMock(side_effect=RuntimeError("model unavailable"))
+        result = await evaluate(first)
+
+        statuses = [details["status"] for details in result["review_execution_details"]]
+        assert statuses == ["FAILED", "FAILED"]
+        assert result["helpful_score"].tolist() == [None, None]
+        assert result["accurate_score"].tolist() == [None, None]
 
 
 # TODO: Remove this once the deprecated 'source' argument and 'heuristic' KindType are removed.
