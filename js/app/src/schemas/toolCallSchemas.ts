@@ -228,6 +228,7 @@ export const detectToolCallProvider = (
 };
 
 type ProviderToToolCallMap = {
+  TYPESAFE: never;
   OPENAI: OpenAIToolCall;
   AZURE_OPENAI: OpenAIToolCall;
   DEEPSEEK: OpenAIToolCall;
@@ -242,6 +243,7 @@ type ProviderToToolCallMap = {
   TOGETHER: OpenAIToolCall;
   ZAI: OpenAIToolCall;
   META: OpenAIToolCall;
+  OPENROUTER: OpenAIToolCall;
   AWS: AwsToolCall;
   ANTHROPIC: AnthropicToolCall;
   // Use generic JSON type for unknown tool formats / new providers
@@ -300,6 +302,7 @@ export const fromOpenAIToolCall = <T extends ModelProvider>({
     case "TOGETHER":
     case "ZAI":
     case "META":
+    case "OPENROUTER":
       return toolCall as ProviderToToolCallMap[T];
     case "AWS":
       return openAIToolCallToAws.parse(toolCall) as ProviderToToolCallMap[T];
@@ -309,6 +312,8 @@ export const fromOpenAIToolCall = <T extends ModelProvider>({
       ) as ProviderToToolCallMap[T];
     case "GOOGLE":
       return toolCall as ProviderToToolCallMap[T];
+    case "TYPESAFE":
+      throw new Error("Decision models do not support chat tool calls");
     default:
       return assertUnreachable(targetProvider);
   }

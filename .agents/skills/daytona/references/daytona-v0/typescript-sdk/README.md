@@ -73,7 +73,7 @@ const configured = new Daytona({ apiKey: 'YOUR_API_KEY' })
 const sandbox = await configured.v0.create({ target: 'us' })
 ```
 
-For more information on configuring the Daytona SDK, see [API keys](../platform/api-keys.md#authentication).
+For more information on configuring the Daytona SDK, see [authentication](./authentication.md#authenticate-the-sdk).
 
 ## Real-time state updates
 
@@ -88,6 +88,7 @@ The WebSocket handshake carries `source` and `sdkVersion` query parameters, equi
 If the WebSocket connection cannot be established, for example when a proxy, firewall, or network policy blocks it, the SDK falls back to polling automatically. Connection setup runs in the background and never throws, so no error handling is required.
 
 ### Opt out of event streaming
+
 > **Caution: Deprecated**
 > Polling-only mode is deprecated and will be removed in a future release. Because the SDK falls back to polling automatically, opting out is only needed in environments that prohibit WebSocket connections by policy.
 
@@ -119,12 +120,10 @@ The SDK uses Node's `Buffer` for binary data (downloaded files, multipart bodies
 Some runtimes don't expose the full set of Node.js APIs (browsers and edge runtimes have no filesystem, no `crypto`, etc.). Methods that depend on those APIs throw a clear runtime error instead of silently producing wrong results.
 
 ## Reference
-> **Note: SDK 0.x reference**
-> The module pages are generated from the 0.x SDK, so their examples call the client on `new Daytona()` and show 0.x options. With SDK 2.x, call those methods on `new Daytona().v0`, import the types from `@daytona/sdk/v0`, and leave out `apiUrl`, `serverUrl`, and `useDeprecatedPolling`, which SDK 2.x rejects. Set `DAYTONA_USE_DEPRECATED_POLLING` in the environment instead of the option.
 
 The TypeScript SDK reference documents the following modules:
 
-- [Charts](https://www.daytona.io/docs/en/typescript-sdk/charts)
+- [Charts](https://www.daytona.com/docs/v0/typescript-sdk/charts)
 - [CodeInterpreter](./code-interpreter.md)
 - [ComputerUse](./computer-use.md)
 - [Daytona](./daytona.md)
