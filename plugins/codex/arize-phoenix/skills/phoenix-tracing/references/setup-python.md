@@ -54,7 +54,13 @@ PHOENIX_API_KEY=your-api-key
 ```
 
 Explicit arguments and environment variables always win — the file never
-overrides anything already set. Set `PHOENIX_DISCOVER_CONFIG=false` to disable
+overrides anything already set. An environment variable that is empty after
+trimming counts as unset, so `export PHOENIX_API_KEY=` doesn't hide the file's
+value. When `api_key` or `headers` is passed to `register()` without `endpoint`
+and the endpoint comes from the file, those credentials go to the file's endpoint,
+and a one-time warning naming the file is logged; pass `endpoint` to pin it.
+`api_key` adds an `authorization` header on top of `PHOENIX_CLIENT_HEADERS`, so
+the other environment headers are still sent. Set `PHOENIX_DISCOVER_CONFIG=false` to disable
 discovery. Discovery is cached per working directory for the process lifetime;
 long-running processes (e.g. notebooks) can call
 `phoenix.otel.settings.clear_env_file_cache()` after creating or changing the
@@ -132,6 +138,24 @@ Enabled by default. Configure via environment variables:
 export OTEL_BSP_SCHEDULE_DELAY=5000           # Batch every 5s
 export OTEL_BSP_MAX_QUEUE_SIZE=2048           # Queue 2048 spans
 export OTEL_BSP_MAX_EXPORT_BATCH_SIZE=512     # Send 512 spans/batch
+```
+
+To set them in code, add a `phoenix.otel` `BatchSpanProcessor` with keyword options.
+It replaces the processor `register()` created. Without `endpoint=`, it reads the
+endpoint from the environment, like `register()` does:
+
+```python
+from phoenix.otel import BatchSpanProcessor, register
+
+tracer_provider = register(project_name="my-app")
+tracer_provider.add_span_processor(
+    BatchSpanProcessor(
+        schedule_delay_millis=1000,
+        max_queue_size=4096,
+        max_export_batch_size=512,
+        export_timeout_millis=30000,
+    )
+)
 ```
 
 **Link:** https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/

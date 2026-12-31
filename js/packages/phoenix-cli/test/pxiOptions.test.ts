@@ -79,6 +79,19 @@ describe("PXI options", () => {
     });
   });
 
+  it("accepts OpenRouter as a built-in provider", () => {
+    const selection = resolveModelSelection({
+      provider: "openrouter",
+      model: "openai/gpt-5.2",
+    });
+
+    expect(selection).toEqual({
+      providerType: "builtin",
+      provider: "OPENROUTER",
+      modelName: "openai/gpt-5.2",
+    });
+  });
+
   it("rejects invalid providers with an actionable error", () => {
     expect(() => resolveModelSelection({ provider: "BAD" })).toThrow(
       "Invalid value for --provider: BAD. Expected one of:"
@@ -88,6 +101,12 @@ describe("PXI options", () => {
     } catch (error) {
       expect(getExitCodeForError(error)).toBe(ExitCode.INVALID_ARGUMENT);
     }
+  });
+
+  it("explains why a decision-only provider cannot run PXI", () => {
+    expect(() => resolveModelSelection({ provider: "typesafe" })).toThrow(
+      "Invalid value for --provider: typesafe. TypeSafe offers decision models only and cannot run PXI, which needs a chat model. Expected one of:"
+    );
   });
 
   it("requires --model for custom providers", () => {

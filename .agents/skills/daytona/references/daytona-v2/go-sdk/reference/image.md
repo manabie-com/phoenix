@@ -24,6 +24,10 @@
 - [FollowBuildLogsOptions](#followbuildlogsoptions)
 - [GetArtifactOptions](#getartifactoptions)
 - [Image](#image)
+- [ImageBuild](#imagebuild)
+- [ImageBuildCause](#imagebuildcause)
+- [ImageBuildChargeStatus](#imagebuildchargestatus)
+- [ImageBuildStatus](#imagebuildstatus)
 - [ImageBuilder](#imagebuilder)
 - [ImageClass](#imageclass)
 - [ImageOrigin](#imageorigin)
@@ -32,6 +36,7 @@
 - [ImageSource](#imagesource)
 - [ImageSourceType](#imagesourcetype)
 - [ImageStatus](#imagestatus)
+- [ListImageBuildsOptions](#listimagebuildsoptions)
 - [ListImagesOptions](#listimagesoptions)
 - [ManifestImageSource](#manifestimagesource)
 - [NamedImageSource](#namedimagesource)
@@ -72,6 +77,9 @@ func (s *Images) BuildAndWait(ctx context.Context, builder *ImageBuilder, opts *
 
 BuildAndWait builds an image and waits until ready, raising
 ImageBuildFailedError with the image ID and recorded error on failure.
+A build that waits for a builder is queued, then pending; when no builder
+takes it within its CreateTimeout the server fails it, and the wait returns
+ImageBuildTimeoutError with Reason "queue_timed_out".
 An exhausted Timeout returns ImageBuildTimeoutError with the image ID (the
 build keeps running); it matches ErrRequestTimeout. A suspended organization
 (ErrOrgSuspended) or a project at its monthly budget (ErrProjectBudgetExceeded)
@@ -299,6 +307,60 @@ func (s *Images) ListAll(ctx context.Context, opts *ListImagesOptions) iter.Seq2
 ListAll lazily visits all image pages, stopping on cancellation, a repeated
 cursor, or when the consumer breaks. Options are copied at the call.
 
+#### Images.ListBuilds
+
+```go
+func (s *Images) ListBuilds(
+	ctx context.Context, image string, opts *ListImageBuildsOptions,
+) (*Page[ImageBuild], error)
+```
+
+ListBuilds returns one page of an image's builds, by the image's ID or name,
+newest first. Each build is one run of the image's Dockerfile on a dedicated
+builder; an image that was not built from a Dockerfile has no builds. A
+missing image returns ErrNotFound.
+
+#### Images.ListBuildsAll
+
+```go
+func (s *Images) ListBuildsAll(
+	ctx context.Context, image string, opts *ListImageBuildsOptions,
+) iter.Seq2[ImageBuild, error]
+```
+
+ListBuildsAll lazily visits every build of an image, newest first, stopping
+on cancellation, a repeated cursor, or when the consumer breaks. Options are
+copied at the call.
+
+**Example**:
+
+```go
+ctx := context.Background()
+client, err := daytona.New()
+if err != nil {
+	fmt.Println(err)
+	return
+}
+defer func() {
+	if closeErr := client.Close(); closeErr != nil {
+		fmt.Println(closeErr)
+	}
+}()
+
+// Every build of an image, newest first, by its ID or name.
+for build, err := range client.Images().ListBuildsAll(ctx, "python312-pandas", nil) {
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
+	if build.Status == daytona.ImageBuildStatusFailed {
+		fmt.Println(build.ID, build.Cause, build.Error)
+		continue
+	}
+	fmt.Println(build.ID, build.Status, build.Duration)
+}
+```
+
 #### Images.Promote
 
 ```go
@@ -354,6 +416,14 @@ type BuildImageOptions struct {
 	Region string
 	// CPUArch selects amd64 or arm64; empty uses the server default.
 	CPUArch CPUArch
+	// CreateTimeout is how long a Dockerfile build may wait for a builder
+	// before the server fails the image with the error queue_timed_out (a wait
+	// then returns *ImageBuildTimeoutError with Reason "queue_timed_out"). Nil
+	// omits it and keeps the server default; WaitForever selects the server
+	// maximum; otherwise whole seconds (0 returns ErrBadRequest before a request).
+	// A short one is the fail-fast choice for callers that fail over to
+	// another region.
+	CreateTimeout *time.Duration
 }
 ```
 
@@ -688,8 +758,15 @@ type Image struct {
 	CreatedAt time.Time
 	// UpdatedAt is the last update time.
 	UpdatedAt time.Time
-	// Error is the recorded build failure.
+	// Error is the recorded build failure; "queue_timed_out" when no
+	// builder took the build within its CreateTimeout.
 	Error string
+	// BuildStartedAt is when a builder took the build; zero while queued or
+	// when unreported.
+	BuildStartedAt time.Time
+	// QueueWait is how long the build waited for a builder, measured once a
+	// builder took it; nil while queued or when unreported.
+	QueueWait *time.Duration
 	// ExpiresAt is zero when expiry is unreported.
 	ExpiresAt time.Time
 	// LayerCount is nil when unreported.
@@ -722,10 +799,139 @@ type Image struct {
 	Deprecated bool
 	// DiskGiB is the disk size in GiB, or nil when unreported.
 	DiskGiB *float64
+	// LastBuild is the image's newest build, or nil for an image that was not
+	// built from a Dockerfile (every platform image included). In List results
+	// it is read from the search index, so it can briefly lag a build that
+	// just started or ended; Get reads it at once.
+	LastBuild *ImageBuild
 }
 ```
 
 Image is a caller-owned observation of a reusable sandbox image.
+
+## ImageBuild
+
+```go
+type ImageBuild struct {
+	// ID is the build identifier.
+	ID string
+	// ImageID is the image the build belongs to.
+	ImageID string
+	// Status is the normalized build status.
+	Status ImageBuildStatus
+	// RawStatus preserves the server status.
+	RawStatus string
+	// CPU is the builder's reserved CPU, in cores.
+	CPU float64
+	// MemoryMiB is the builder's reserved memory in MiB.
+	MemoryMiB int64
+	// Region is the region the build ran in.
+	Region string
+	// StartedAt is when the builder started.
+	StartedAt time.Time
+	// Duration is how long the build ran; while it runs, the time elapsed so far.
+	Duration time.Duration
+	// ChargeStatus is where the build's charge stands.
+	ChargeStatus ImageBuildChargeStatus
+	// RawChargeStatus preserves the server charge status.
+	RawChargeStatus string
+	// CreatedAt is when the build was recorded.
+	CreatedAt time.Time
+	// UpdatedAt is when the build was last updated.
+	UpdatedAt time.Time
+	// Cause is who caused a failed build; empty unless the build failed.
+	Cause ImageBuildCause
+	// RawCause preserves the server cause; empty unless the build failed.
+	RawCause string
+	// Error is why the build failed; empty unless the build failed.
+	Error string
+	// EndedAt is when the build's outcome was decided; zero while it runs.
+	EndedAt time.Time
+	// Billable reports whether the build is charged; nil while it runs.
+	Billable *bool
+}
+```
+
+ImageBuild is one build of an image: one run of its Dockerfile on a
+dedicated builder. Cause and Error are set only for a failed build; EndedAt
+is zero and Billable nil while the build runs. A build that failed because
+of the platform is not charged.
+
+## ImageBuildCause
+
+```go
+type ImageBuildCause string
+```
+
+ImageBuildCause is who caused a failed image build; empty means absent and
+future values map to ImageBuildCauseUnknown.
+
+```go
+const (
+	// ImageBuildCauseUnknown identifies a future server cause.
+	ImageBuildCauseUnknown ImageBuildCause = "unknown"
+	// ImageBuildCauseBuildCommand means a Dockerfile build command failed.
+	ImageBuildCauseBuildCommand ImageBuildCause = "build_command"
+	// ImageBuildCauseBuildDeadline means the build ran past its time limit.
+	ImageBuildCauseBuildDeadline ImageBuildCause = "build_deadline"
+	// ImageBuildCauseImageTooLarge means the image exceeded the size limit.
+	ImageBuildCauseImageTooLarge ImageBuildCause = "image_too_large"
+	// ImageBuildCausePlatform means the platform failed the build.
+	ImageBuildCausePlatform ImageBuildCause = "platform"
+)
+```
+
+## ImageBuildChargeStatus
+
+```go
+type ImageBuildChargeStatus string
+```
+
+ImageBuildChargeStatus is where an image build's charge stands; future
+values map to ImageBuildChargeStatusUnknown.
+
+```go
+const (
+	// ImageBuildChargeStatusUnknown identifies a future server charge status.
+	ImageBuildChargeStatusUnknown ImageBuildChargeStatus = "unknown"
+	// ImageBuildChargeStatusPending means the charge is not sent yet.
+	ImageBuildChargeStatusPending ImageBuildChargeStatus = "pending"
+	// ImageBuildChargeStatusSent means the charge was sent.
+	ImageBuildChargeStatusSent ImageBuildChargeStatus = "sent"
+	// ImageBuildChargeStatusDryRun means the charge was recorded without billing.
+	ImageBuildChargeStatusDryRun ImageBuildChargeStatus = "dry_run"
+	// ImageBuildChargeStatusOff means billing is off for the build.
+	ImageBuildChargeStatusOff ImageBuildChargeStatus = "off"
+	// ImageBuildChargeStatusNotBillable means the build is not charged.
+	ImageBuildChargeStatusNotBillable ImageBuildChargeStatus = "not_billable"
+	// ImageBuildChargeStatusFailed means sending the charge failed.
+	ImageBuildChargeStatusFailed ImageBuildChargeStatus = "failed"
+	// ImageBuildChargeStatusReversed means the charge was reversed.
+	ImageBuildChargeStatusReversed ImageBuildChargeStatus = "reversed"
+)
+```
+
+## ImageBuildStatus
+
+```go
+type ImageBuildStatus string
+```
+
+ImageBuildStatus is an image build's status; future values map to
+ImageBuildStatusUnknown.
+
+```go
+const (
+	// ImageBuildStatusUnknown identifies a future server status.
+	ImageBuildStatusUnknown ImageBuildStatus = "unknown"
+	// ImageBuildStatusRunning means the build is running.
+	ImageBuildStatusRunning ImageBuildStatus = "running"
+	// ImageBuildStatusSucceeded means the build produced the image.
+	ImageBuildStatusSucceeded ImageBuildStatus = "succeeded"
+	// ImageBuildStatusFailed means the build failed; Cause says who caused it.
+	ImageBuildStatusFailed ImageBuildStatus = "failed"
+)
+```
 
 ## ImageBuilder
 
@@ -755,7 +961,7 @@ if err != nil {
 fmt.Print(dockerfile)
 // Output:
 // FROM python:3.13-slim
-// RUN python -m pip install 'requests>=2'
+// RUN python -m pip install -- 'requests>=2'
 // ENV APP_MODE="production"
 // WORKDIR /app
 // CMD ["python", "app.py"]
@@ -765,7 +971,7 @@ Output:
 
 ```text
 FROM python:3.13-slim
-RUN python -m pip install 'requests>=2'
+RUN python -m pip install -- 'requests>=2'
 ENV APP_MODE="production"
 WORKDIR /app
 CMD ["python", "app.py"]
@@ -892,9 +1098,11 @@ and values invalid under Env's rules fail compilation with ErrBadRequest.
 func (b *ImageBuilder) PipInstall(packages ...string) *ImageBuilder
 ```
 
-PipInstall adds python -m pip install with POSIX-shell-quoted packages.
-At least one nonblank package is required; pip options can be written with
-RunCommands. Invalid input fails compilation with ErrBadRequest.
+PipInstall adds python -m pip install -- with POSIX-shell-quoted packages.
+The -- ends pip's option list, so every package is parsed as a requirement,
+one beginning with - included. At least one nonblank package is required;
+pip options can be written with RunCommands. Invalid input fails
+compilation with ErrBadRequest.
 
 #### ImageBuilder.PipInstallFromRequirements
 
@@ -1066,7 +1274,10 @@ ImageStatus is an image's build status; future values map to ImageStatusUnknown.
 const (
 	// ImageStatusUnknown identifies a future server status.
 	ImageStatusUnknown ImageStatus = "unknown"
-	// ImageStatusPending means the build is queued.
+	// ImageStatusQueued means the build waits for a builder; CreateTimeout
+	// bounds that wait.
+	ImageStatusQueued ImageStatus = "queued"
+	// ImageStatusPending means the build is accepted and not yet running.
 	ImageStatusPending ImageStatus = "pending"
 	// ImageStatusBuilding means the build is running.
 	ImageStatusBuilding ImageStatus = "building"
@@ -1078,6 +1289,20 @@ const (
 	ImageStatusError ImageStatus = "error"
 )
 ```
+
+## ListImageBuildsOptions
+
+```go
+type ListImageBuildsOptions struct {
+	// Cursor is the opaque continuation cursor.
+	Cursor string
+	// Limit is 1–200; zero uses the server default.
+	Limit int
+}
+```
+
+ListImageBuildsOptions selects one page of an image's builds. Zero values
+use server defaults.
 
 ## ListImagesOptions
 

@@ -49,6 +49,14 @@ if TYPE_CHECKING:
     from openai.types.chat import ChatCompletionMessageParam
     from openai.types.chat.completion_create_params import CompletionCreateParamsBase
 
+__all__ = [
+    "PromptVersion",
+    "OpenAIPrompt",
+    "AnthropicPrompt",
+    "GoogleGenAIPrompt",
+    "SDK",
+]
+
 
 class PromptVersion(PromptMessagesMixin):
     """
@@ -81,8 +89,11 @@ class PromptVersion(PromptMessagesMixin):
             "TOGETHER",
             "ZAI",
             "META",
+            "OPENROUTER",
+            "TYPESAFE",
         ] = "OPENAI",
         template_format: Literal["F_STRING", "MUSTACHE", "NONE"] = "MUSTACHE",
+        custom_provider_id: Optional[str] = None,
     ) -> None:
         """
         Initializes a PromptVersion for syncing and template application
@@ -93,13 +104,15 @@ class PromptVersion(PromptMessagesMixin):
             description (Optional[str]): A description of the prompt. Defaults
                 to None.
             metadata (Optional[Mapping[str, Any]]): Metadata for the prompt version.
-            model_provider (Literal["OPENAI", "AZURE_OPENAI",
-            "ANTHROPIC", "GOOGLE",
-                "DEEPSEEK", "XAI", "AWS", "OLLAMA"]): The provider of the model
-                to use for the prompt. Defaults to "OPENAI".
+            model_provider: The model provider. Defaults to ``"OPENAI"``.
+                ``"TYPESAFE"`` supports only decision models and raises ``ValueError``.
             template_format (Literal["F_STRING", "MUSTACHE", "NONE"]): The
             format of the template
                 to use for the prompt. Defaults to "MUSTACHE".
+            custom_provider_id (Optional[str]): The ID of a custom model
+                provider configured in Phoenix. The provider must be compatible
+                with ``model_provider``, which still determines the invocation
+                parameter format. Defaults to None.
         """
         self._template = v1.PromptChatTemplate(messages=prompt, type="chat")
         self._template_type: Literal["CHAT"] = "CHAT"
@@ -122,10 +135,13 @@ class PromptVersion(PromptMessagesMixin):
             "TOGETHER",
             "ZAI",
             "META",
+            "OPENROUTER",
+            "TYPESAFE",
         ] = model_provider
         self._template_format: Literal["F_STRING", "MUSTACHE", "NONE"] = template_format
         self._description = description
         self._metadata = dict(metadata or {})
+        self._custom_provider_id = custom_provider_id
         self._invocation_parameters: Union[
             v1.PromptOpenAIInvocationParameters,
             v1.PromptAzureOpenAIInvocationParameters,
@@ -231,6 +247,14 @@ class PromptVersion(PromptMessagesMixin):
                 type="meta",
                 meta=v1.PromptMetaInvocationParametersContent(),
             )
+        elif model_provider == "OPENROUTER":
+            self._invocation_parameters = v1.PromptOpenAIInvocationParameters(
+                type="openai",
+                openai=v1.PromptOpenAIInvocationParametersContent(),
+            )
+        elif model_provider == "TYPESAFE":
+            # Decision models have no chat prompt; the server rejects them too.
+            raise ValueError("TYPESAFE offers decision models only and cannot back a prompt")
         else:
             assert_never(model_provider)
         self._tools: Optional[v1.PromptTools] = None
@@ -243,10 +267,16 @@ class PromptVersion(PromptMessagesMixin):
             "id",
             "metadata",
             "format",
+            "custom_provider_id",
             "from_openai",
             "from_anthropic",
             "from_google_genai",
         ]
+
+    @property
+    def custom_provider_id(self) -> Optional[str]:
+        """The ID of the custom model provider this version targets, if any."""
+        return self._custom_provider_id
 
     @property
     def id(self) -> Optional[str]:
@@ -263,7 +293,7 @@ class PromptVersion(PromptMessagesMixin):
     def format(
         self,
         *,
-        variables: Mapping[str, str] = MappingProxyType({}),
+        variables: Mapping[str, Any] = MappingProxyType({}),
         formatter: Optional[TemplateFormatter] = None,
         sdk: Optional[SDK] = None,
     ) -> _FormattedPrompt:
@@ -271,7 +301,7 @@ class PromptVersion(PromptMessagesMixin):
         Formats the prompt for a specific SDK.
 
         Args:
-            variables (Mapping[str, str]): A mapping of variable names to values to use in the
+            variables (Mapping[str, Any]): A mapping of variable names to values to use in the
                 prompt. Defaults to an empty mapping.
             formatter (Optional[TemplateFormatter]): A custom template formatter to use for the
                 prompt. Defaults to None.
@@ -339,6 +369,7 @@ class PromptVersion(PromptMessagesMixin):
             metadata=obj.get("metadata"),
             model_provider=obj["model_provider"],
             template_format=obj["template_format"],
+            custom_provider_id=obj.get("custom_provider_id"),
         )
         ans._invocation_parameters = obj["invocation_parameters"]
         if "tools" in obj:
@@ -369,6 +400,8 @@ class PromptVersion(PromptMessagesMixin):
             ans["response_format"] = self._response_format
         if self._description is not None:
             ans["description"] = self._description
+        if self._custom_provider_id is not None:
+            ans["custom_provider_id"] = self._custom_provider_id
         return ans
 
     @classmethod
@@ -593,6 +626,8 @@ def _to_sdk(
         "TOGETHER",
         "ZAI",
         "META",
+        "OPENROUTER",
+        "TYPESAFE",
     ],
 ) -> SDK:
     if model_provider == "OPENAI":
@@ -629,4 +664,9 @@ def _to_sdk(
         return "openai"
     if model_provider == "META":
         return "openai"
+    if model_provider == "OPENROUTER":
+        return "openai"
+    if model_provider == "TYPESAFE":
+        # Decision models answer typed questions; there is no chat SDK to format for.
+        raise ValueError("TYPESAFE offers decision models only and has no prompt SDK")
     assert_never(model_provider)

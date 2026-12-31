@@ -24,7 +24,9 @@ export function isModelProvider(provider: string): provider is ModelProvider {
     provider === "PERPLEXITY" ||
     provider === "TOGETHER" ||
     provider === "ZAI" ||
-    provider === "META"
+    provider === "META" ||
+    provider === "OPENROUTER" ||
+    provider === "TYPESAFE"
   );
 }
 
@@ -73,6 +75,10 @@ export function getProviderName(provider: ModelProvider): string {
       return "Z.ai";
     case "META":
       return "Meta";
+    case "OPENROUTER":
+      return "OpenRouter";
+    case "TYPESAFE":
+      return "TypeSafe";
     default:
       return assertUnreachable(provider);
   }
@@ -119,6 +125,10 @@ export function getSemConvProvider(provider: ModelProvider): string {
       return "zai"; // TODO: Add support for Z.ai to semantic conventions
     case "META":
       return "meta"; // TODO: Add support for Meta to semantic conventions
+    case "OPENROUTER":
+      return "openrouter"; // TODO: Add support for OpenRouter to semantic conventions
+    case "TYPESAFE":
+      return "typesafe";
     default:
       return assertUnreachable(provider);
   }

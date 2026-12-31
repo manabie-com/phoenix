@@ -14,6 +14,10 @@
 - [ImageStatus](#imagestatus)
 - [ImageOrigin](#imageorigin)
 - [ImageSource](#imagesource)
+- [ImageBuild](#imagebuild)
+- [ImageBuildStatus](#imagebuildstatus)
+- [ImageBuildCause](#imagebuildcause)
+- [ImageBuildChargeStatus](#imagebuildchargestatus)
 - [ImageRef](#imageref)
 - [BuildImageOptions](#buildimageoptions)
 - [CaptureImageOptions](#captureimageoptions)
@@ -23,6 +27,7 @@
 - [BuildLogFollowOptions](#buildlogfollowoptions)
 - [BuildLogFollowResult](#buildlogfollowresult)
 - [BuildLogInterruptedErrorOptions](#buildloginterruptederroroptions)
+- [ListImageBuildsOptions](#listimagebuildsoptions)
 
 ## Image
 
@@ -51,6 +56,16 @@
 - `default` _boolean_
 - `deprecated` _boolean_
 - `diskMib?` _number_
+- `lastBuild?` _ImageBuild_ - The image's newest build; absent for an image that was not built from a
+  Dockerfile (every platform image included). In `list()` results it is
+  read from the search index, so it can briefly lag a build that just
+  started or ended; `get()` reads it at once.
+- `buildStartedAt?` _string_ - When a builder started the image's build (RFC 3339, the server's string
+  verbatim); absent while the build waits for a builder, and for an image
+  that was not built.
+- `queueWaitSeconds?` _number_ - How long, in whole seconds, the build waited for a builder: measured once
+  it started, never an estimate. Absent before the build starts and for an
+  image that was not built.
 
 ### Constructors
 
@@ -444,6 +459,25 @@ iter(options: ListImagesOptions = {}): AsyncIterable<Image>;
 
 - `AsyncIterable<Image>`
 
+#### iterBuilds()
+
+```ts
+iterBuilds(
+   image: string,
+   options: ListImageBuildsOptions = {}): AsyncIterable<ImageBuild>;
+```
+
+Every build of an image, newest first, reading page by page.
+
+**Parameters**:
+
+- `image` _string_
+- `options` _ListImageBuildsOptions = \{\}_
+
+**Returns**:
+
+- `AsyncIterable<ImageBuild>`
+
 #### list()
 
 ```ts
@@ -462,6 +496,28 @@ the index catches up; `get()` reads it at once) and, on a deployment without sea
 **Returns**:
 
 - `Promise<ListResult<Image>>`
+
+#### listBuilds()
+
+```ts
+listBuilds(
+   image: string,
+   options: ListImageBuildsOptions = {}): Promise<ListResult<ImageBuild>>;
+```
+
+One page of an image's builds, by the image's ID or name, newest first.
+Each build is one run of the image's Dockerfile on a dedicated builder.
+An image that was not built from a Dockerfile has no builds. An image
+that does not exist throws `NotFoundError`.
+
+**Parameters**:
+
+- `image` _string_
+- `options` _ListImageBuildsOptions = \{\}_
+
+**Returns**:
+
+- `Promise<ListResult<ImageBuild>>`
 
 #### promote()
 
@@ -563,6 +619,10 @@ type BuildFromContextOptions = BuildImageOptions & {
   `region_id`; any other value is sent as given and must be printable ASCII
   with no leading or trailing whitespace.
 - `cpuArch?` _CpuArch_
+- `createTimeoutSeconds?` _number_ - How long, in seconds, a build may wait for a builder before the server
+  fails it (`status: 'failed'`, `error: 'queue_timed_out'`): `-1` for the
+  maximum. Omitted, the server's default applies (one day). Once a builder
+  starts the build, its own execution limits apply instead.
 - `wait?` _boolean_
 - `timeoutSeconds?` _number_ - Total pull budget in seconds; omitted, zero or a value above about 24.8 days is unbounded.
 
@@ -606,8 +666,13 @@ type ArtifactRetention = (typeof API_IMAGE_RETENTIONS)[number] | 'unknown'
 ## ImageStatus
 
 ```ts
-type ImageStatus = 'pending' | 'building' | 'ready' | 'failed' | (string & {})
+type ImageStatus = 'queued' | 'pending' | 'building' | 'ready' | 'failed' | (string & {})
 ```
+
+An image's status. `queued` waits for a builder slot, `pending` has been
+handed to the build queue; both mean the build has not started. This
+vocabulary accepts arbitrary API values: handle a status you do not know
+(a `switch` needs a `default`).
 
 ***
 
@@ -634,6 +699,70 @@ Where an image came from. `unknown` is a source kind this SDK release does
 not know (a later API added it): `rawType` is the wire `source.type`, and the
 source's other fields are not read. Handle it as "some other source" rather
 than as an error.
+
+***
+
+## ImageBuild
+
+One build of an image: one run of its Dockerfile on a dedicated builder.
+`cause` and `error` are set only for a failed build; `endedAt` and
+`billable` are absent while the build runs. `durationSeconds` is how long
+the build ran, or, while it runs, the time elapsed so far. A build that
+failed because of the platform is not charged. Timestamps are RFC 3339
+strings.
+
+**Properties**:
+
+- `id` _string_
+- `imageId` _string_
+- `status` _ImageBuildStatus_
+- `rawStatus` _string_
+- `cpu` _number_ - The builder's reserved CPU, in cores.
+- `memoryMib` _number_ - The builder's reserved memory, in MiB.
+- `region` _string_ - The region the build ran in.
+- `startedAt` _string_
+- `durationSeconds` _number_
+- `chargeStatus` _ImageBuildChargeStatus_
+- `rawChargeStatus` _string_
+- `createdAt` _string_
+- `updatedAt` _string_
+- `cause?` _ImageBuildCause_
+- `rawCause?` _string_
+- `error?` _string_
+- `endedAt?` _string_
+- `billable?` _boolean_
+
+***
+
+## ImageBuildStatus
+
+```ts
+type ImageBuildStatus = (typeof API_IMAGE_BUILD_STATUSES)[number] | 'unknown'
+```
+
+The status of one image build; `unknown` for a value this release does not know (`rawStatus` keeps it).
+
+***
+
+## ImageBuildCause
+
+```ts
+type ImageBuildCause = (typeof API_IMAGE_BUILD_CAUSES)[number] | 'unknown'
+```
+
+Who caused a failed image build: the Dockerfile's build command, the build's
+time limit, the image size limit, or the platform; `unknown` for a value
+this release does not know (`rawCause` keeps it).
+
+***
+
+## ImageBuildChargeStatus
+
+```ts
+type ImageBuildChargeStatus = (typeof API_IMAGE_BUILD_CHARGE_STATUSES)[number] | 'unknown'
+```
+
+Where an image build's charge stands; `unknown` for a value this release does not know (`rawChargeStatus` keeps it).
 
 ***
 
@@ -664,6 +793,10 @@ than as an error.
   `region_id`; any other value is sent as given and must be printable ASCII
   with no leading or trailing whitespace.
 - `cpuArch?` _CpuArch_
+- `createTimeoutSeconds?` _number_ - How long, in seconds, a build may wait for a builder before the server
+  fails it (`status: 'failed'`, `error: 'queue_timed_out'`): `-1` for the
+  maximum. Omitted, the server's default applies (one day). Once a builder
+  starts the build, its own execution limits apply instead.
 
 ***
 
@@ -761,3 +894,12 @@ type BuildLogEvent =
 - `retryAfterMs?` _number_
 - `cause?` _unknown_ - The underlying failure, when there is one.
 - `cursor?` _string_
+
+***
+
+## ListImageBuildsOptions
+
+**Properties**:
+
+- `cursor?` _string_
+- `limit?` _number_

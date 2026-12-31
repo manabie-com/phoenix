@@ -40,6 +40,10 @@ const useTraceAnnotationSummaryGroup = (
             username
             profilePictureUrl
           }
+          decision {
+            ...decisionAnnotation_decision @relay(mask: false)
+          }
+          evaluatorTraceId
         }
         summaryTraceAnnotationSummaries: traceAnnotationSummaries(
           filter: { exclude: { names: ["note"] } }

@@ -29,6 +29,12 @@ from phoenix.db.types.prompts import (
     TextContentPart,
 )
 from phoenix.server.api.exceptions import BadRequest
+from phoenix.server.api.helpers.chat_clients import (
+    AnthropicClient,
+    BedrockClient,
+    GoogleClient,
+    llm_input_messages,
+)
 from phoenix.server.api.helpers.media import MediaResolutionError
 from phoenix.server.api.helpers.media_storage import media_store
 from phoenix.server.api.helpers.message_helpers import (
@@ -42,12 +48,6 @@ from phoenix.server.api.helpers.message_media import (
     message_text,
     reject_media,
     resolve_message_media,
-)
-from phoenix.server.api.helpers.playground_clients import (
-    AnthropicClient,
-    BedrockClient,
-    GoogleClient,
-    llm_input_messages,
 )
 from phoenix.server.api.helpers.playground_media import (
     google_parts,
@@ -623,7 +623,7 @@ class TestDocumentVariablesAreDescribedAsDocuments:
 
 
 def _openai_client() -> Any:
-    from phoenix.server.api.helpers.playground_clients import OpenAIChatCompletionsClient
+    from phoenix.server.api.helpers.chat_clients import OpenAIChatCompletionsClient
 
     return OpenAIChatCompletionsClient(
         client_factory=_dummy_factory("openai"),
@@ -633,7 +633,7 @@ def _openai_client() -> Any:
 
 
 def _responses_client() -> Any:
-    from phoenix.server.api.helpers.playground_clients import (
+    from phoenix.server.api.helpers.chat_clients import (
         OpenAIResponsesClient,
     )
 

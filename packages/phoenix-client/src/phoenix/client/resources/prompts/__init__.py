@@ -8,7 +8,8 @@ import httpx
 from httpx import HTTPStatusError
 
 from phoenix.client.__generated__ import v1
-from phoenix.client.constants.server_requirements import (
+from phoenix.client._constants._server_requirements import (
+    CREATE_PROMPT_CUSTOM_PROVIDER,
     CREATE_PROMPT_TAGS,
     CREATE_PROMPT_VERSION_METADATA,
     DELETE_PROMPT,
@@ -16,13 +17,21 @@ from phoenix.client.constants.server_requirements import (
 )
 from phoenix.client.types.prompts import PromptVersion
 from phoenix.client.types.sentinels import NOT_GIVEN, NotGiven
-from phoenix.client.utils.encode_path_param import encode_path_param
-from phoenix.client.utils.server_requirements import (
+from phoenix.client.utils._encode_path_param import encode_path_param
+from phoenix.client.utils._server_requirements import (
     AsyncServerVersionGuard,
     ServerVersionGuard,
 )
 
 from .management import AsyncPromptsManagementMixin, PromptsManagementMixin
+
+__all__ = [
+    "Prompts",
+    "PromptVersionTags",
+    "AsyncPrompts",
+    "AsyncPromptVersionTags",
+]
+
 
 logger = logging.getLogger(__name__)
 
@@ -209,6 +218,8 @@ class Prompts(PromptsManagementMixin):
             prompt["metadata"] = prompt_metadata
         if version.metadata:
             self._guard.require(CREATE_PROMPT_VERSION_METADATA)
+        if version.custom_provider_id is not None:
+            self._guard.require(CREATE_PROMPT_CUSTOM_PROVIDER)
         json_ = v1.CreatePromptRequestBody(prompt=prompt, version=version._dumps())  # pyright: ignore[reportPrivateUsage]
         if prompt_tags:
             self._guard.require(CREATE_PROMPT_TAGS)
@@ -609,6 +620,8 @@ class AsyncPrompts(AsyncPromptsManagementMixin):
             prompt["metadata"] = prompt_metadata
         if version.metadata:
             await self._guard.require(CREATE_PROMPT_VERSION_METADATA)
+        if version.custom_provider_id is not None:
+            await self._guard.require(CREATE_PROMPT_CUSTOM_PROVIDER)
         json_ = v1.CreatePromptRequestBody(prompt=prompt, version=version._dumps())  # pyright: ignore[reportPrivateUsage]
         if prompt_tags:
             await self._guard.require(CREATE_PROMPT_TAGS)

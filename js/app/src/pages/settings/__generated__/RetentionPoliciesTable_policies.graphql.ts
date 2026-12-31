@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<5120b92541d5311fdd606a4be64e8541>>
+ * @generated SignedSource<<b229288ee983cdd1ad41cfba2360920a>>
  * @lightSyntaxTransform
  */
 
@@ -63,6 +63,43 @@ v5 = {
   "args": null,
   "kind": "ScalarField",
   "name": "maxDays",
+  "storageKey": null
+},
+v6 = {
+  "alias": null,
+  "args": null,
+  "concreteType": null,
+  "kind": "LinkedField",
+  "name": "rule",
+  "plural": false,
+  "selections": [
+    (v3/*:: as any*/),
+    {
+      "kind": "InlineFragment",
+      "selections": [
+        (v4/*:: as any*/)
+      ],
+      "type": "TraceRetentionRuleMaxCount",
+      "abstractKey": null
+    },
+    {
+      "kind": "InlineFragment",
+      "selections": [
+        (v5/*:: as any*/)
+      ],
+      "type": "TraceRetentionRuleMaxDays",
+      "abstractKey": null
+    },
+    {
+      "kind": "InlineFragment",
+      "selections": [
+        (v5/*:: as any*/),
+        (v4/*:: as any*/)
+      ],
+      "type": "TraceRetentionRuleMaxDaysOrCount",
+      "abstractKey": null
+    }
+  ],
   "storageKey": null
 };
 return {
@@ -140,41 +177,12 @@ return {
                       "name": "cronExpression",
                       "storageKey": null
                     },
+                    (v6/*:: as any*/),
                     {
                       "alias": null,
                       "args": null,
-                      "concreteType": null,
-                      "kind": "LinkedField",
-                      "name": "rule",
-                      "plural": false,
-                      "selections": [
-                        (v3/*:: as any*/),
-                        {
-                          "kind": "InlineFragment",
-                          "selections": [
-                            (v4/*:: as any*/)
-                          ],
-                          "type": "TraceRetentionRuleMaxCount",
-                          "abstractKey": null
-                        },
-                        {
-                          "kind": "InlineFragment",
-                          "selections": [
-                            (v5/*:: as any*/)
-                          ],
-                          "type": "TraceRetentionRuleMaxDays",
-                          "abstractKey": null
-                        },
-                        {
-                          "kind": "InlineFragment",
-                          "selections": [
-                            (v5/*:: as any*/),
-                            (v4/*:: as any*/)
-                          ],
-                          "type": "TraceRetentionRuleMaxDaysOrCount",
-                          "abstractKey": null
-                        }
-                      ],
+                      "kind": "ScalarField",
+                      "name": "projectCount",
                       "storageKey": null
                     },
                     {
@@ -222,6 +230,28 @@ return {
                                   "kind": "ScalarField",
                                   "name": "gradientEndColor",
                                   "storageKey": null
+                                },
+                                {
+                                  "kind": "InlineDataFragmentSpread",
+                                  "name": "UsageByProjectCard_projectRetentionPolicy",
+                                  "selections": [
+                                    {
+                                      "alias": null,
+                                      "args": null,
+                                      "concreteType": "ProjectTraceRetentionPolicy",
+                                      "kind": "LinkedField",
+                                      "name": "traceRetentionPolicy",
+                                      "plural": false,
+                                      "selections": [
+                                        (v1/*:: as any*/),
+                                        (v2/*:: as any*/),
+                                        (v6/*:: as any*/)
+                                      ],
+                                      "storageKey": null
+                                    }
+                                  ],
+                                  "args": null,
+                                  "argumentDefinitions": []
                                 }
                               ],
                               "storageKey": null
