@@ -1,5 +1,7 @@
 import type { AnnotationConfig } from "@phoenix/pages/settings/types";
 
+import type { DecisionAnnotation } from "./decisionAnnotation";
+
 export type {
   AnnotationConfig,
   AnnotationConfigCategorical,
@@ -14,6 +16,10 @@ export interface Annotation {
   score?: number | null;
   explanation?: string | null;
   metadata?: Record<string, unknown>;
+  /** A decision evaluator's typed result */
+  decision?: DecisionAnnotation | null;
+  /** The OpenTelemetry trace ID of the evaluator run that produced it */
+  evaluatorTraceId?: string | null;
   annotatorKind?: string;
   createdAt?: string;
   updatedAt?: string;

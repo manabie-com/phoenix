@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<135cf03a4a6100f10bd6fb6908c995d4>>
+ * @generated SignedSource<<fcc2184f70f93dc2464a29cbb11afe38>>
  * @lightSyntaxTransform
  */
 
@@ -111,6 +111,43 @@ v7 = {
   "kind": "ScalarField",
   "name": "maxDays",
   "storageKey": null
+},
+v8 = {
+  "alias": null,
+  "args": null,
+  "concreteType": null,
+  "kind": "LinkedField",
+  "name": "rule",
+  "plural": false,
+  "selections": [
+    (v5/*:: as any*/),
+    {
+      "kind": "InlineFragment",
+      "selections": [
+        (v6/*:: as any*/)
+      ],
+      "type": "TraceRetentionRuleMaxCount",
+      "abstractKey": null
+    },
+    {
+      "kind": "InlineFragment",
+      "selections": [
+        (v7/*:: as any*/)
+      ],
+      "type": "TraceRetentionRuleMaxDays",
+      "abstractKey": null
+    },
+    {
+      "kind": "InlineFragment",
+      "selections": [
+        (v7/*:: as any*/),
+        (v6/*:: as any*/)
+      ],
+      "type": "TraceRetentionRuleMaxDaysOrCount",
+      "abstractKey": null
+    }
+  ],
+  "storageKey": null
 };
 return {
   "fragment": {
@@ -205,41 +242,12 @@ return {
                             "name": "cronExpression",
                             "storageKey": null
                           },
+                          (v8/*:: as any*/),
                           {
                             "alias": null,
                             "args": null,
-                            "concreteType": null,
-                            "kind": "LinkedField",
-                            "name": "rule",
-                            "plural": false,
-                            "selections": [
-                              (v5/*:: as any*/),
-                              {
-                                "kind": "InlineFragment",
-                                "selections": [
-                                  (v6/*:: as any*/)
-                                ],
-                                "type": "TraceRetentionRuleMaxCount",
-                                "abstractKey": null
-                              },
-                              {
-                                "kind": "InlineFragment",
-                                "selections": [
-                                  (v7/*:: as any*/)
-                                ],
-                                "type": "TraceRetentionRuleMaxDays",
-                                "abstractKey": null
-                              },
-                              {
-                                "kind": "InlineFragment",
-                                "selections": [
-                                  (v7/*:: as any*/),
-                                  (v6/*:: as any*/)
-                                ],
-                                "type": "TraceRetentionRuleMaxDaysOrCount",
-                                "abstractKey": null
-                              }
-                            ],
+                            "kind": "ScalarField",
+                            "name": "projectCount",
                             "storageKey": null
                           },
                           {
@@ -280,6 +288,20 @@ return {
                                         "args": null,
                                         "kind": "ScalarField",
                                         "name": "gradientEndColor",
+                                        "storageKey": null
+                                      },
+                                      {
+                                        "alias": null,
+                                        "args": null,
+                                        "concreteType": "ProjectTraceRetentionPolicy",
+                                        "kind": "LinkedField",
+                                        "name": "traceRetentionPolicy",
+                                        "plural": false,
+                                        "selections": [
+                                          (v3/*:: as any*/),
+                                          (v4/*:: as any*/),
+                                          (v8/*:: as any*/)
+                                        ],
                                         "storageKey": null
                                       }
                                     ],
@@ -351,12 +373,12 @@ return {
     ]
   },
   "params": {
-    "cacheID": "07c23b129021ee79497d4cdf0f2e1792",
+    "cacheID": "ff9b78b1ac211bc0b52daf8d8ef65fe5",
     "id": null,
     "metadata": {},
     "name": "RetentionPolicyProjectsPatchMutation",
     "operationKind": "mutation",
-    "text": "mutation RetentionPolicyProjectsPatchMutation(\n  $input: PatchProjectTraceRetentionPolicyInput!\n) {\n  patchProjectTraceRetentionPolicy(input: $input) {\n    query {\n      ...RetentionPoliciesTable_policies\n    }\n  }\n}\n\nfragment RetentionPoliciesTable_policies on Query {\n  projectTraceRetentionPolicies(first: 1000) {\n    edges {\n      node {\n        ...RetentionPoliciesTable_retentionPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment RetentionPoliciesTable_retentionPolicy on ProjectTraceRetentionPolicy {\n  id\n  name\n  cronExpression\n  rule {\n    __typename\n    ... on TraceRetentionRuleMaxCount {\n      maxCount\n    }\n    ... on TraceRetentionRuleMaxDays {\n      maxDays\n    }\n    ... on TraceRetentionRuleMaxDaysOrCount {\n      maxDays\n      maxCount\n    }\n  }\n  projects(first: 1000) {\n    edges {\n      node {\n        name\n        id\n        gradientStartColor\n        gradientEndColor\n      }\n    }\n  }\n}\n"
+    "text": "mutation RetentionPolicyProjectsPatchMutation(\n  $input: PatchProjectTraceRetentionPolicyInput!\n) {\n  patchProjectTraceRetentionPolicy(input: $input) {\n    query {\n      ...RetentionPoliciesTable_policies\n    }\n  }\n}\n\nfragment RetentionPoliciesTable_policies on Query {\n  projectTraceRetentionPolicies(first: 1000) {\n    edges {\n      node {\n        ...RetentionPoliciesTable_retentionPolicy\n        id\n        __typename\n      }\n      cursor\n    }\n    pageInfo {\n      endCursor\n      hasNextPage\n    }\n  }\n}\n\nfragment RetentionPoliciesTable_retentionPolicy on ProjectTraceRetentionPolicy {\n  id\n  name\n  cronExpression\n  rule {\n    __typename\n    ... on TraceRetentionRuleMaxCount {\n      maxCount\n    }\n    ... on TraceRetentionRuleMaxDays {\n      maxDays\n    }\n    ... on TraceRetentionRuleMaxDaysOrCount {\n      maxDays\n      maxCount\n    }\n  }\n  projectCount\n  projects(first: 1000) {\n    edges {\n      node {\n        name\n        id\n        gradientStartColor\n        gradientEndColor\n        ...UsageByProjectCard_projectRetentionPolicy\n      }\n    }\n  }\n}\n\nfragment UsageByProjectCard_projectRetentionPolicy on Project {\n  traceRetentionPolicy {\n    id\n    name\n    rule {\n      __typename\n      ... on TraceRetentionRuleMaxCount {\n        maxCount\n      }\n      ... on TraceRetentionRuleMaxDays {\n        maxDays\n      }\n      ... on TraceRetentionRuleMaxDaysOrCount {\n        maxDays\n        maxCount\n      }\n    }\n  }\n}\n"
   }
 };
 })();

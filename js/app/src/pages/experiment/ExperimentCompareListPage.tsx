@@ -36,18 +36,14 @@ import {
   IconButton,
   Icons,
   IDBadge,
-  ProgressBar,
   Text,
   View,
   ViewportModal,
   ViewportModalOverlay,
 } from "@phoenix/components";
 import {
-  AnnotationColorSwatch,
   type AnnotationConfig,
   AnnotationScoreText,
-  getAnnotationScoreColorProps,
-  getOptimizationValueFromConfig,
 } from "@phoenix/components/annotation";
 import type { AnnotationOptimizationConfig } from "@phoenix/components/annotation/optimizationUtils";
 import { JSONText } from "@phoenix/components/code/JSONText";
@@ -60,7 +56,21 @@ import {
 } from "@phoenix/components/core/tooltip";
 import { LineClamp } from "@phoenix/components/core/utility/LineClamp";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
+import { DecisionAnswerList } from "@phoenix/components/decision/DecisionAnswerList";
+import {
+  formatDecisionAnswers,
+  type NormalizedDecisionAnswer,
+} from "@phoenix/components/decision/decisionAnswers";
 import { useExperimentColors } from "@phoenix/components/experiment";
+import {
+  getDecisionRunAnswers,
+  getDecisionTaskQuestions,
+} from "@phoenix/components/experiment/decisionRunOutput";
+import { ExperimentScoreBar } from "@phoenix/components/experiment/ExperimentScoreBar";
+import {
+  getScoreBarScale,
+  getUnfavorableOptimizationValue,
+} from "@phoenix/components/experiment/experimentScoreUtils";
 import { borderedTableCSS, tableCSS } from "@phoenix/components/table/styles";
 import type {
   AppTableFeatures,
@@ -88,7 +98,6 @@ import {
   floatFormatter,
   intFormatter,
   latencyMsFormatter,
-  numberFormatter,
 } from "@phoenix/utils/numberFormatUtils";
 import { makeSafeColumnId } from "@phoenix/utils/tableUtils";
 
@@ -105,7 +114,6 @@ import type {
   ExperimentRunSort,
   SortDir,
 } from "./__generated__/ExperimentCompareListPageQuery.graphql";
-import { calculateAnnotationScorePercentile } from "./utils";
 
 const PAGE_SIZE = 50;
 
@@ -199,7 +207,11 @@ export function ExperimentCompareListPage({
                 minScore
                 maxScore
               }
-              experiments(filterIds: $experimentIds, includeEphemeral: true) {
+              experiments(
+                first: 1000
+                filterIds: $experimentIds
+                includeEphemeral: true
+              ) {
                 edges {
                   experiment: node {
                     id
@@ -216,6 +228,7 @@ export function ExperimentCompareListPage({
                       annotationName
                       meanScore
                     }
+                    ...decisionRunOutput_experiment
                   }
                 }
               }
@@ -294,9 +307,10 @@ export function ExperimentCompareListPage({
                         cost
                       }
                     }
-                    annotations {
+                    annotations(first: 50) {
                       edges {
                         annotation: node {
+                          ...decisionAnnotation_annotation @relay(mask: false)
                           name
                           score
                           label
@@ -327,9 +341,11 @@ export function ExperimentCompareListPage({
                               cost
                             }
                           }
-                          annotations {
+                          annotations(first: 50) {
                             edges {
                               annotation: node {
+                                ...decisionAnnotation_annotation
+                                  @relay(mask: false)
                                 name
                                 score
                                 label
@@ -390,6 +406,17 @@ export function ExperimentCompareListPage({
       {}
     );
   }, [annotationConfigs]);
+
+  const decisionQuestionsByExperimentId = useMemo(
+    () =>
+      new Map(
+        experiments.map((experiment) => [
+          experiment.id,
+          getDecisionTaskQuestions(experiment),
+        ])
+      ),
+    [experiments]
+  );
 
   const datasetId = aggregateData?.dataset.id;
   const baseExperiment = experiments[0];
@@ -483,8 +510,21 @@ export function ExperimentCompareListPage({
           referenceOutput: example.revision.referenceOutput,
           outputs: {
             baseExperimentValue: baseExperimentRun.output,
+            baseExperimentAnswers: getDecisionRunAnswers({
+              questions:
+                decisionQuestionsByExperimentId.get(baseExperiment?.id) ?? null,
+              output: baseExperimentRun.output,
+            }),
             compareExperimentValues: compareExperimentRuns.map(
               (run) => run?.output
+            ),
+            compareExperimentAnswers: repeatedRunGroups.map((group) =>
+              getDecisionRunAnswers({
+                questions:
+                  decisionQuestionsByExperimentId.get(group.experimentId) ??
+                  null,
+                output: group.runs[0]?.output,
+              })
             ),
           },
           tokens: {
@@ -516,7 +556,14 @@ export function ExperimentCompareListPage({
         return tableData;
       }) ?? []
     );
-  }, [data, annotationSummaries, compareExperimentIds, experimentIds]);
+  }, [
+    data,
+    annotationSummaries,
+    baseExperiment?.id,
+    compareExperimentIds,
+    decisionQuestionsByExperimentId,
+    experimentIds,
+  ]);
 
   type TableRow = (typeof tableData)[number];
   const columnHelper = useMemo(
@@ -668,18 +715,13 @@ export function ExperimentCompareListPage({
                 >
                   <ColorSwatch color={baseExperimentColor} shape="circle" />
                 </span>
-                <ContentPreviewTooltip content={value.baseExperimentValue}>
-                  <TextOverflow>
-                    <Text size="S" fontFamily="mono">
-                      {isObject(value.baseExperimentValue)
-                        ? JSON.stringify(value.baseExperimentValue)
-                        : String(value.baseExperimentValue)}
-                    </Text>
-                  </TextOverflow>
-                </ContentPreviewTooltip>
+                <ExperimentOutputPreview
+                  value={value.baseExperimentValue}
+                  decisionAnswers={value.baseExperimentAnswers}
+                />
               </Flex>
             </li>
-            {value.compareExperimentValues.map((value, index) => (
+            {value.compareExperimentValues.map((compareValue, index) => (
               <li key={index}>
                 <Flex direction="row" gap="size-100" alignItems="center">
                   <span
@@ -692,16 +734,11 @@ export function ExperimentCompareListPage({
                       shape="circle"
                     />
                   </span>
-                  {value ? (
-                    <ContentPreviewTooltip content={value}>
-                      <TextOverflow>
-                        <Text size="S" fontFamily="mono">
-                          {isObject(value)
-                            ? JSON.stringify(value)
-                            : String(value)}
-                        </Text>
-                      </TextOverflow>
-                    </ContentPreviewTooltip>
+                  {compareValue ? (
+                    <ExperimentOutputPreview
+                      value={compareValue}
+                      decisionAnswers={value.compareExperimentAnswers[index]}
+                    />
                   ) : (
                     <Text size="S" fontFamily="mono" color="gray-500">
                       not run
@@ -1007,9 +1044,6 @@ export function ExperimentCompareListPage({
                     alignItems="center"
                     minWidth={0}
                   >
-                    <AnnotationColorSwatch
-                      annotationName={annotationSummary.annotationName}
-                    />
                     <div
                       css={css`
                         flex: 1 1 auto;
@@ -1063,42 +1097,21 @@ export function ExperimentCompareListPage({
                           ? baseExperimentColor
                           : getExperimentColor(index - 1);
                       return (
-                        <li
+                        <AnnotationMeanValueItem
                           key={experiment.id}
-                          css={css`
-                            --mod-barloader-fill-color: ${color};
-                          `}
-                        >
-                          <Flex
-                            direction="row"
-                            gap="size-100"
-                            alignItems="center"
-                          >
-                            <Text size="S" fontFamily="mono" color="gray-500">
-                              AVG
-                            </Text>
-                            <Text size="S" fontFamily="mono">
-                              {numberFormatter(
-                                experimentAnnotationSummary?.meanScore
-                              )}
-                            </Text>
-                          </Flex>
-                          {typeof experimentAnnotationSummary?.meanScore ===
-                          "number" ? (
-                            <ProgressBar
-                              width="100%"
-                              height="var(--global-dimension-size-25)"
-                              value={calculateAnnotationScorePercentile(
-                                experimentAnnotationSummary.meanScore,
-                                annotationSummary.minScore,
-                                annotationSummary.maxScore
-                              )}
-                              aria-label={`${annotationSummary.annotationName} mean score`}
-                            />
-                          ) : (
-                            <ProgressBarPlaceholder />
-                          )}
-                        </li>
+                          meanScore={
+                            experimentAnnotationSummary?.meanScore ?? null
+                          }
+                          annotationConfig={
+                            annotationConfigsByName[
+                              annotationSummary.annotationName
+                            ]
+                          }
+                          barColor={color}
+                          minScore={annotationSummary.minScore}
+                          maxScore={annotationSummary.maxScore}
+                          annotationName={annotationSummary.annotationName}
+                        />
                       );
                     })}
                   </ul>
@@ -1236,10 +1249,14 @@ export function ExperimentCompareListPage({
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => {
       const numExperiments = experiments.length;
+      // Annotation columns are the tallest: each experiment's score line is a
+      // 20px value over a 2px gap and a 3px bar, with 2px between lines.
+      // Other columns stack 20px lines with 4px between them.
+      const hasAnnotationColumns = (annotationSummaries?.length ?? 0) > 0;
+      const lineHeight = hasAnnotationColumns ? 25 : 20;
+      const lineGap = hasAnnotationColumns ? 2 : 4;
       // 29px [cell padding + border]
-      // + 20px * numExperiments [line height per experiment metric line]
-      // + 4px * (numExperiments - 1) [gap between experiment metric lines]
-      return 29 + numExperiments * 20 + 4 * (numExperiments - 1);
+      return 29 + numExperiments * lineHeight + lineGap * (numExperiments - 1);
     },
     overscan: 10,
   });
@@ -1406,11 +1423,90 @@ export function ExperimentCompareListPage({
   );
 }
 
+const scoreLineCSS = css`
+  display: flex;
+  flex-direction: column;
+  gap: var(--global-dimension-size-25);
+  min-width: 0;
+
+  .score-line__value {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--global-dimension-size-100);
+    min-width: 0;
+    white-space: nowrap;
+  }
+`;
+
 /**
- * One experiment's annotation value in a compare list cell: the score (or
- * label) colored by the annotation config's optimization direction, on a
- * full-width tint, over a bar in the score's color. Without a direction the
- * bar takes the experiment's color.
+ * One experiment's value in a compare list column: the value at the end of
+ * the line, red when it is unfavorable, over a bar in the experiment's color
+ * on the annotation config's scale. A value with no score, such as a label,
+ * holds the bar's space empty.
+ */
+function ScoreLine({
+  prefix,
+  value,
+  score,
+  annotationConfig,
+  barColor,
+  minScore,
+  maxScore,
+  barLabel,
+}: {
+  /** Muted text before the value, such as `AVG` */
+  prefix?: string;
+  value: string;
+  score: number | null;
+  annotationConfig: AnnotationOptimizationConfig | undefined;
+  barColor: string;
+  minScore: number | null;
+  maxScore: number | null;
+  barLabel: string;
+}) {
+  const scale = getScoreBarScale({
+    config: annotationConfig,
+    fallbackMin: minScore,
+    fallbackMax: maxScore,
+  });
+  return (
+    <li className="score-line" css={scoreLineCSS}>
+      <span className="score-line__value">
+        {prefix != null ? (
+          <Text size="S" fontFamily="mono" color="gray-500">
+            {prefix}
+          </Text>
+        ) : null}
+        <AnnotationScoreText
+          size="S"
+          fontFamily="mono"
+          optimizationValue={getUnfavorableOptimizationValue({
+            config: annotationConfig,
+            score,
+          })}
+          hasBackground={false}
+          css={css`
+            overflow: hidden;
+            text-overflow: ellipsis;
+          `}
+        >
+          {value}
+        </AnnotationScoreText>
+      </span>
+      <ExperimentScoreBar
+        score={score}
+        scale={scale}
+        color={barColor}
+        label={barLabel}
+      />
+    </li>
+  );
+}
+
+/**
+ * One experiment's annotation value in a compare list cell: the score, or
+ * the label when the annotation has no score.
  */
 export function AnnotationValueItem({
   annotation,
@@ -1427,61 +1523,51 @@ export function AnnotationValueItem({
   maxScore: number | null;
   annotationName: string;
 }) {
-  const numericValue = getAnnotationValue(annotation);
+  const score = annotation?.score ?? null;
   const value =
-    typeof numericValue === "number"
-      ? numberFormatter(numericValue)
-      : numericValue;
-  const optimizationValue = getOptimizationValueFromConfig({
-    config: annotationConfig,
-    score: annotation?.score,
-  });
-  const { "data-direction": direction, css: scoreColorCSS } =
-    getAnnotationScoreColorProps(optimizationValue);
+    score != null ? floatFormatter(score) : (annotation?.label ?? "--");
   return (
-    <li
-      data-direction={direction}
-      css={css(
-        scoreColorCSS,
-        css`
-          --mod-barloader-fill-color: var(
-            --annotation-score-color,
-            ${barColor}
-          );
-          background-color: var(--annotation-score-background-color);
-          padding: var(--global-dimension-size-25)
-            var(--global-dimension-size-50);
-          border-radius: var(--global-rounding-small);
-          margin: calc(-1 * var(--global-dimension-size-25))
-            calc(-1 * var(--global-dimension-size-50));
-        `
-      )}
-    >
-      <Flex direction="row" gap="size-100" alignItems="center">
-        <AnnotationScoreText
-          size="S"
-          fontFamily="mono"
-          optimizationValue={optimizationValue}
-          hasBackground={false}
-        >
-          {value}
-        </AnnotationScoreText>
-      </Flex>
-      {typeof numericValue === "number" ? (
-        <ProgressBar
-          width="100%"
-          height="var(--global-dimension-size-25)"
-          value={calculateAnnotationScorePercentile(
-            numericValue,
-            minScore,
-            maxScore
-          )}
-          aria-label={`${annotationName} score`}
-        />
-      ) : (
-        <ProgressBarPlaceholder />
-      )}
-    </li>
+    <ScoreLine
+      value={value}
+      score={score}
+      annotationConfig={annotationConfig}
+      barColor={barColor}
+      minScore={minScore}
+      maxScore={maxScore}
+      barLabel={`${annotationName} score`}
+    />
+  );
+}
+
+/**
+ * One experiment's mean score in a compare list column header.
+ */
+export function AnnotationMeanValueItem({
+  meanScore,
+  annotationConfig,
+  barColor,
+  minScore,
+  maxScore,
+  annotationName,
+}: {
+  meanScore: number | null;
+  annotationConfig: AnnotationOptimizationConfig | undefined;
+  barColor: string;
+  minScore: number | null;
+  maxScore: number | null;
+  annotationName: string;
+}) {
+  return (
+    <ScoreLine
+      prefix="AVG"
+      value={floatFormatter(meanScore)}
+      score={meanScore}
+      annotationConfig={annotationConfig}
+      barColor={barColor}
+      minScore={minScore}
+      maxScore={maxScore}
+      barLabel={`${annotationName} mean score`}
+    />
   );
 }
 
@@ -1571,10 +1657,6 @@ export const MemoizedTableBody = memo(
     prev.selectedRowId === next.selectedRowId
 ) as typeof TableBody;
 
-const getAnnotationValue = (annotation: Annotation | undefined) => {
-  return annotation?.score ?? annotation?.label ?? "--";
-};
-
 const calculateAverage = (
   total: number | null,
   runCount: number
@@ -1582,11 +1664,45 @@ const calculateAverage = (
   return total === null || runCount === 0 ? null : total / runCount;
 };
 
+/** A run's output on one line, with the full output on hover. */
+function ExperimentOutputPreview({
+  value,
+  decisionAnswers,
+}: {
+  value: unknown;
+  decisionAnswers: NormalizedDecisionAnswer[] | null | undefined;
+}) {
+  if (decisionAnswers) {
+    return (
+      <ContentPreviewTooltip
+        content={value}
+        preview={<DecisionAnswerList answers={decisionAnswers} />}
+      >
+        <TextOverflow>
+          <Text size="S">{formatDecisionAnswers(decisionAnswers)}</Text>
+        </TextOverflow>
+      </ContentPreviewTooltip>
+    );
+  }
+  return (
+    <ContentPreviewTooltip content={value}>
+      <TextOverflow>
+        <Text size="S" fontFamily="mono">
+          {isObject(value) ? JSON.stringify(value) : String(value)}
+        </Text>
+      </TextOverflow>
+    </ContentPreviewTooltip>
+  );
+}
+
 function ContentPreviewTooltip({
   content,
+  preview,
   children,
 }: {
   content: unknown;
+  /** Shown instead of the content, when the content has a richer view. */
+  preview?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -1605,13 +1721,14 @@ function ContentPreviewTooltip({
           overflow-y: auto;
         `}
       >
-        {isObject(content) ? (
-          <JSONText json={content} disableTitle space={2} />
-        ) : (
-          <Text size="S" fontFamily="mono">
-            {String(content)}
-          </Text>
-        )}
+        {preview ??
+          (isObject(content) ? (
+            <JSONText json={content} disableTitle space={2} />
+          ) : (
+            <Text size="S" fontFamily="mono">
+              {String(content)}
+            </Text>
+          ))}
       </RichTooltip>
     </TooltipTrigger>
   );
@@ -1631,15 +1748,6 @@ const textOverflowCSS = css`
 
 function TextOverflow({ children }: { children: React.ReactNode }) {
   return <div css={textOverflowCSS}>{children}</div>;
-}
-
-const progressBarPlaceholderCSS = css`
-  width: 100%;
-  height: var(--global-dimension-size-25);
-`;
-
-function ProgressBarPlaceholder() {
-  return <div css={progressBarPlaceholderCSS} />;
 }
 
 /**

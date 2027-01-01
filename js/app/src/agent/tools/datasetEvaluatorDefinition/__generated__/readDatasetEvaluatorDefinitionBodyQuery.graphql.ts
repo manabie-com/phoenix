@@ -1,5 +1,5 @@
 /**
- * @generated SignedSource<<3e545d31ebe322bef9f4d099226523fb>>
+ * @generated SignedSource<<c1baf1b0687f1f27ed2ff626d46a3cc8>>
  * @lightSyntaxTransform
  */
 
@@ -9,7 +9,7 @@
 
 import { ConcreteRequest } from 'relay-runtime';
 import { FragmentRefs } from "relay-runtime";
-export type EvaluatorKind = "BUILTIN" | "CODE" | "LLM";
+export type EvaluatorKind = "BUILTIN" | "CODE" | "DECISION" | "LLM";
 export type Language = "PYTHON" | "TYPESCRIPT";
 export type OptimizationDirection = "MAXIMIZE" | "MINIMIZE" | "NONE";
 export type readDatasetEvaluatorDefinitionBodyQuery$variables = {

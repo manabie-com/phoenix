@@ -35,6 +35,7 @@ export const convertMessageToolCallsToProvider = ({
       case "TOGETHER":
       case "ZAI":
       case "META":
+      case "OPENROUTER":
       case "AZURE_OPENAI": {
         return toOpenAIToolCall(toolCall) ?? toolCall;
       }
@@ -58,6 +59,7 @@ export const convertMessageToolCallsToProvider = ({
       }
       // TODO(apowell): #5348 Add Google tool call
       case "GOOGLE":
+      case "TYPESAFE":
         return toolCall;
       default:
         return assertUnreachable(provider);

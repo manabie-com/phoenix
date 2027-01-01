@@ -1,3 +1,4 @@
+import { orderedMessageContent } from "@phoenix/components/playground/playgroundMedia";
 /**
  * A new test file on purpose (see .claude/rules/fork-ownership.md).
  *
@@ -7,7 +8,6 @@
  */
 import type { ChatMessage } from "@phoenix/store/playground";
 
-import { orderedMessageContent } from "../playgroundMedia";
 import { withRawSpanInputMedia } from "../spanRawInputMessages";
 
 const PNG_A = "iVBORw0K";

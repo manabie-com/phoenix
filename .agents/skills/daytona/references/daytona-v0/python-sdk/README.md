@@ -9,7 +9,6 @@
 
 
 
-
 The Daytona Python SDK provides a robust interface for programmatically interacting with Daytona Sandboxes.
 
 ## Installation
@@ -118,7 +117,7 @@ if __name__ == "__main__":
     asyncio.run(main())
 ```
 
-For more information on configuring the Daytona SDK, see [API keys](../platform/api-keys.md#authentication).
+For more information on configuring the Daytona SDK, see [authentication](./authentication.md#authenticate-the-sdk).
 
 ## Real-time state updates
 
@@ -133,6 +132,7 @@ The WebSocket handshake carries `source` and `sdkVersion` query parameters, equi
 If the WebSocket connection cannot be established, for example when a proxy, firewall, or network policy blocks it, the SDK falls back to polling automatically. Connection setup runs in the background and never raises an error, so no handling is required.
 
 ### Opt out of event streaming
+
 > **Caution: Deprecated**
 > Polling-only mode is deprecated and will be removed in a future release. Because the SDK falls back to polling automatically, opting out is only needed in environments that prohibit WebSocket connections by policy.
 
@@ -165,8 +165,6 @@ export DAYTONA_HAPPY_EYEBALLS_DELAY=0.25
 ```
 
 ## Reference
-> **Note: SDK 0.x reference**
-> The module pages are generated from the 0.x SDK, so their examples call the client on `Daytona()` and show 0.x options. With SDK 2.x, call those methods on `Daytona().v0` or `AsyncDaytona().v0`, import the types from `daytona.v0`, and leave out `api_url`, `server_url`, and `use_deprecated_polling`, which SDK 2.x rejects. Set `DAYTONA_USE_DEPRECATED_POLLING` in the environment instead of the option.
 
 The Python SDK reference documents the following modules:
 
@@ -202,6 +200,6 @@ The Python SDK reference documents the following modules:
 
 ### Common
 
-- [Charts](https://www.daytona.io/docs/en/python-sdk/common/charts)
+- [Charts](https://www.daytona.com/docs/v0/python-sdk/common/charts)
 - [Errors](./errors.md)
 - [Image](./image.md)

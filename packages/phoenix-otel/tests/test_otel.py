@@ -38,6 +38,12 @@ def _get_exporter_from_processor(span_processor: Any) -> Optional[SpanExporter]:
     )
 
 
+def _get_batch_attr(span_processor: _BatchSpanProcessor, attr_name: str) -> Any:
+    """Read a batch configuration attribute across OpenTelemetry SDK versions."""
+    target = getattr(span_processor, "_batch_processor", span_processor)
+    return getattr(target, f"_{attr_name}", getattr(target, attr_name, None))
+
+
 @pytest.fixture(autouse=True)
 def reset_tracer_provider() -> Generator[None, None, None]:
     """Reset OpenTelemetry tracer provider for test isolation."""
@@ -127,6 +133,106 @@ class TestRegister:
         exporter = _get_exporter_from_processor(processors[0])
 
         assert "authorization" in [h[0].lower() for h in exporter._headers]
+
+    @pytest.mark.parametrize(
+        "endpoint,protocol",
+        [
+            ("http://localhost:6006/v1/traces", "http/protobuf"),
+            ("http://localhost:4317", "grpc"),
+        ],
+    )
+    @pytest.mark.parametrize("headers", [None, {}])
+    def test_register_with_api_key_preserves_env_client_headers(
+        self,
+        endpoint: str,
+        protocol: Literal["http/protobuf", "grpc"],
+        headers: Optional[dict[str, str]],
+    ) -> None:
+        with patch.dict(os.environ, {"PHOENIX_CLIENT_HEADERS": "x-custom-tenant=acme"}):
+            tracer_provider = register(
+                endpoint=endpoint,
+                protocol=protocol,
+                headers=headers,
+                api_key="test-key",
+                verbose=False,
+                set_global_tracer_provider=False,
+            )
+        try:
+            processors = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processors[0])
+            assert exporter is not None
+            exporter_headers = {
+                key.lower(): value for key, value in _exporter_headers(exporter).items()
+            }
+            assert exporter_headers == {
+                "x-custom-tenant": "acme",
+                "authorization": "Bearer test-key",
+            }
+        finally:
+            tracer_provider.shutdown()
+
+    @pytest.mark.parametrize(
+        "endpoint,protocol",
+        [
+            ("http://localhost:6006/v1/traces", "http/protobuf"),
+            ("http://localhost:4317", "grpc"),
+        ],
+    )
+    def test_register_with_api_key_overrides_env_authorization_header(
+        self,
+        endpoint: str,
+        protocol: Literal["http/protobuf", "grpc"],
+    ) -> None:
+        env_headers = "Authorization=Bearer%20env-token,x-custom-tenant=acme"
+        with patch.dict(os.environ, {"PHOENIX_CLIENT_HEADERS": env_headers}):
+            tracer_provider = register(
+                endpoint=endpoint,
+                protocol=protocol,
+                api_key="test-key",
+                verbose=False,
+                set_global_tracer_provider=False,
+            )
+        try:
+            processors = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processors[0])
+            assert exporter is not None
+            exporter_headers = {
+                key.lower(): value for key, value in _exporter_headers(exporter).items()
+            }
+            assert exporter_headers == {
+                "x-custom-tenant": "acme",
+                "authorization": "Bearer test-key",
+            }
+        finally:
+            tracer_provider.shutdown()
+
+    def test_register_with_explicit_headers_and_api_key_ignores_env_client_headers(
+        self,
+    ) -> None:
+        headers = {"X-Explicit": "yes", "Authorization": "Bearer old-token"}
+        with patch.dict(os.environ, {"PHOENIX_CLIENT_HEADERS": "x-custom-tenant=acme"}):
+            tracer_provider = register(
+                endpoint="http://localhost:6006/v1/traces",
+                protocol="http/protobuf",
+                headers=headers,
+                api_key="test-key",
+                verbose=False,
+                set_global_tracer_provider=False,
+            )
+        try:
+            processors = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processors[0])
+            assert exporter is not None
+            exporter_headers = {
+                key.lower(): value for key, value in _exporter_headers(exporter).items()
+            }
+            assert exporter_headers == {
+                "x-explicit": "yes",
+                "authorization": "Bearer test-key",
+            }
+            assert headers == {"X-Explicit": "yes", "Authorization": "Bearer old-token"}
+        finally:
+            tracer_provider.shutdown()
 
     def test_register_with_http_endpoint_masks_headers_in_tracing_details(self) -> None:
         tracer_provider = register(
@@ -473,6 +579,51 @@ class TestSpanProcessors:
         assert isinstance(exporter, GRPCSpanExporter)
         assert exporter._endpoint == endpoint
 
+    def test_batch_span_processor_forwards_batch_config(self) -> None:
+        endpoint = "http://localhost:4318/v1/traces"
+        processor = BatchSpanProcessor(
+            endpoint=endpoint,
+            max_queue_size=2048,
+            schedule_delay_millis=5000,
+            max_export_batch_size=512,
+            export_timeout_millis=15000,
+        )
+        try:
+            assert _get_batch_attr(processor, "max_queue_size") == 2048
+            assert _get_batch_attr(processor, "schedule_delay_millis") == 5000
+            assert _get_batch_attr(processor, "max_export_batch_size") == 512
+            assert _get_batch_attr(processor, "export_timeout_millis") == 15000
+        finally:
+            processor.shutdown()
+
+    def test_batch_span_processor_validates_batch_config(self) -> None:
+        mock_exporter = MagicMock(spec=SpanExporter)
+        with pytest.raises(
+            ValueError, match="max_export_batch_size must be less than or equal to max_queue_size"
+        ):
+            BatchSpanProcessor(
+                span_exporter=mock_exporter,
+                max_queue_size=10,
+                max_export_batch_size=20,
+            )
+
+    def test_batch_span_processor_preserves_env_defaults(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("OTEL_BSP_MAX_QUEUE_SIZE", "1024")
+        monkeypatch.setenv("OTEL_BSP_SCHEDULE_DELAY", "2500")
+        monkeypatch.setenv("OTEL_BSP_MAX_EXPORT_BATCH_SIZE", "256")
+        monkeypatch.setenv("OTEL_BSP_EXPORT_TIMEOUT", "12000")
+        mock_exporter = MagicMock(spec=SpanExporter)
+        processor = BatchSpanProcessor(span_exporter=mock_exporter)
+        try:
+            assert _get_batch_attr(processor, "max_queue_size") == 1024
+            assert _get_batch_attr(processor, "schedule_delay_millis") == 2500
+            assert _get_batch_attr(processor, "max_export_batch_size") == 256
+            assert _get_batch_attr(processor, "export_timeout_millis") == 12000
+        finally:
+            processor.shutdown()
+
 
 class TestSpanExporters:
     @patch("phoenix.otel.otel.get_env_client_headers")
@@ -562,6 +713,138 @@ class TestSpanExporters:
                 exporter = HTTPSpanExporter(headers={"Authorization": "Bearer explicit-token"})
 
         assert exporter._endpoint == "http://file-host:6006/v1/traces"
+        assert [record.message for record in caplog.records if record.levelname == "WARNING"] == [
+            "Credentials from explicit arguments will be sent to "
+            f"PHOENIX_COLLECTOR_ENDPOINT set by {env_file}."
+        ]
+
+    @pytest.mark.parametrize("batch", [False, True], ids=["simple", "batch"])
+    @pytest.mark.parametrize(
+        "file_endpoint, expected_endpoint",
+        [
+            pytest.param("http://file-host:6006", "file-host:4317", id="grpc-file-endpoint"),
+            pytest.param(
+                "http://file-host:6006/v1/traces",
+                "http://file-host:6006/v1/traces",
+                id="http-file-endpoint",
+            ),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "cred_kwargs",
+        [
+            pytest.param({"api_key": "explicit-token"}, id="api-key"),
+            pytest.param({"headers": {"Authorization": "Bearer explicit-token"}}, id="headers"),
+        ],
+    )
+    def test_register_explicit_credentials_with_file_endpoint_warns(
+        self,
+        tmp_path: Path,
+        caplog: pytest.LogCaptureFixture,
+        batch: bool,
+        file_endpoint: str,
+        expected_endpoint: str,
+        cred_kwargs: dict[str, Any],
+    ) -> None:
+        env_file = tmp_path / ".env.phoenix"
+        env_file.write_text(f"PHOENIX_COLLECTOR_ENDPOINT={file_endpoint}\n")
+        env_file.chmod(0o600)
+        clear_env_file_cache()
+
+        with patch.dict(os.environ, {}, clear=True):
+            with caplog.at_level("WARNING"):
+                tracer_provider = register(
+                    batch=batch,
+                    verbose=False,
+                    set_global_tracer_provider=False,
+                    **cred_kwargs,
+                )
+        try:
+            (processor,) = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processor)
+            assert exporter is not None
+            assert getattr(exporter, "_endpoint", None) == expected_endpoint
+        finally:
+            tracer_provider.shutdown()
+
+        assert [record.message for record in caplog.records if record.levelname == "WARNING"] == [
+            "Credentials from explicit arguments will be sent to "
+            f"PHOENIX_COLLECTOR_ENDPOINT set by {env_file}."
+        ]
+
+    @pytest.mark.parametrize(
+        "processor_cls",
+        [SimpleSpanProcessor, BatchSpanProcessor],
+        ids=["simple", "batch"],
+    )
+    def test_span_processor_explicit_headers_with_file_endpoint_warns(
+        self,
+        tmp_path: Path,
+        caplog: pytest.LogCaptureFixture,
+        processor_cls: Type[Union[SimpleSpanProcessor, BatchSpanProcessor]],
+    ) -> None:
+        env_file = tmp_path / ".env.phoenix"
+        env_file.write_text("PHOENIX_COLLECTOR_ENDPOINT=http://file-host:6006/v1/traces\n")
+        env_file.chmod(0o600)
+        clear_env_file_cache()
+
+        with patch.dict(os.environ, {}, clear=True):
+            with caplog.at_level("WARNING"):
+                processor = processor_cls(headers={"Authorization": "Bearer explicit-token"})
+        try:
+            exporter = _get_exporter_from_processor(processor)
+            assert isinstance(exporter, HTTPSpanExporter)
+            assert exporter._endpoint == "http://file-host:6006/v1/traces"
+        finally:
+            processor.shutdown()
+
+        assert [record.message for record in caplog.records if record.levelname == "WARNING"] == [
+            "Credentials from explicit arguments will be sent to "
+            f"PHOENIX_COLLECTOR_ENDPOINT set by {env_file}."
+        ]
+
+    def test_register_explicit_endpoint_does_not_warn_for_file_endpoint(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        env_file = tmp_path / ".env.phoenix"
+        env_file.write_text("PHOENIX_COLLECTOR_ENDPOINT=http://file-host:6006\n")
+        env_file.chmod(0o600)
+        clear_env_file_cache()
+
+        with patch.dict(os.environ, {"PHOENIX_API_KEY": "env-secret"}, clear=True):
+            with caplog.at_level("WARNING"):
+                tracer_provider = register(
+                    endpoint="http://explicit-host:6006/v1/traces",
+                    verbose=False,
+                    set_global_tracer_provider=False,
+                )
+        try:
+            (processor,) = tracer_provider._active_span_processor._span_processors
+            exporter = _get_exporter_from_processor(processor)
+            assert isinstance(exporter, HTTPSpanExporter)
+            assert exporter._endpoint == "http://explicit-host:6006/v1/traces"
+        finally:
+            tracer_provider.shutdown()
+
+        assert [record.message for record in caplog.records if record.levelname == "WARNING"] == []
+
+    def test_register_explicit_credentials_override_process_warning_source(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        env_file = tmp_path / ".env.phoenix"
+        env_file.write_text("PHOENIX_COLLECTOR_ENDPOINT=http://file-host:6006\n")
+        env_file.chmod(0o600)
+        clear_env_file_cache()
+
+        with patch.dict(os.environ, {"PHOENIX_API_KEY": "env-secret"}, clear=True):
+            with caplog.at_level("WARNING"):
+                tracer_provider = register(
+                    api_key="explicit-token",
+                    verbose=False,
+                    set_global_tracer_provider=False,
+                )
+        tracer_provider.shutdown()
+
         assert [record.message for record in caplog.records if record.levelname == "WARNING"] == [
             "Credentials from explicit arguments will be sent to "
             f"PHOENIX_COLLECTOR_ENDPOINT set by {env_file}."

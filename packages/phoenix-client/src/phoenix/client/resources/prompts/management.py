@@ -22,7 +22,7 @@ from httpx import HTTPStatusError
 
 from phoenix.client.__generated__ import v1
 from phoenix.client.types.prompts import PromptVersion
-from phoenix.client.utils.encode_path_param import encode_path_param
+from phoenix.client.utils._encode_path_param import encode_path_param
 
 __all__ = [
     "AsyncPromptsManagementMixin",

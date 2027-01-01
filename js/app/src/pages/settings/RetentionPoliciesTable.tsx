@@ -1,7 +1,7 @@
 import { flexRender, useTable } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { graphql, readInlineData, usePaginationFragment } from "react-relay";
-import { useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 
 import { Flex, Text } from "@phoenix/components";
 import { ProjectToken } from "@phoenix/components/project";
@@ -48,6 +48,7 @@ const RETENTION_POLICY_FRAGMENT = graphql`
         maxCount
       }
     }
+    projectCount
     projects(first: 1000) {
       edges {
         node {
@@ -55,6 +56,7 @@ const RETENTION_POLICY_FRAGMENT = graphql`
           id
           gradientStartColor
           gradientEndColor
+          ...UsageByProjectCard_projectRetentionPolicy
         }
       }
     }
@@ -66,6 +68,7 @@ export const RetentionPoliciesTable = ({
   query: RetentionPoliciesTable_policies$key;
 }) => {
   const navigate = useNavigate();
+  const { search } = useLocation();
   const { policyId: selectedPolicyId } = useParams();
   const canManageRetentionPolicy = useViewerCanManageRetentionPolicy();
   const { data } = usePaginationFragment<
@@ -135,7 +138,8 @@ export const RetentionPoliciesTable = ({
         cell: ({ row }) => {
           const projects = row.original.projects.edges.map((edge) => edge.node);
           const visibleProjects = projects.slice(0, MAX_VISIBLE_PROJECTS);
-          const hiddenProjectsCount = projects.length - visibleProjects.length;
+          const hiddenProjectsCount =
+            row.original.projectCount - visibleProjects.length;
           if (projects.length === 0) {
             return (
               <Text size="S" color="text-700">
@@ -147,12 +151,16 @@ export const RetentionPoliciesTable = ({
             <Flex direction="row" gap="size-50" wrap alignItems="center">
               {visibleProjects.map((project) => (
                 <StopPropagation key={project.id}>
-                  <ProjectToken
-                    projectId={project.id}
-                    name={project.name}
-                    gradientStartColor={project.gradientStartColor}
-                    gradientEndColor={project.gradientEndColor}
-                  />
+                  <Link
+                    to={`/projects/${project.id}/config`}
+                    style={{ textDecoration: "none" }}
+                  >
+                    <ProjectToken
+                      name={project.name}
+                      gradientStartColor={project.gradientStartColor}
+                      gradientEndColor={project.gradientEndColor}
+                    />
+                  </Link>
                 </StopPropagation>
               ))}
               {hiddenProjectsCount > 0 && (
@@ -225,7 +233,10 @@ export const RetentionPoliciesTable = ({
               key={row.id}
               data-selected={row.original.id === selectedPolicyId}
               onClick={() =>
-                navigate(`/settings/data/policies/${row.original.id}`)
+                navigate({
+                  pathname: `/settings/data/policies/${row.original.id}`,
+                  search,
+                })
               }
             >
               {row.getVisibleCells().map((cell) => {

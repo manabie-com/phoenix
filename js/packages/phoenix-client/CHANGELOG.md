@@ -1,5 +1,47 @@
 # @arizeai/phoenix-client
 
+## 8.3.0
+
+### Minor Changes
+
+- 9e6eb96: Render `MUSTACHE` prompts with the `mustache` library so they match the Phoenix server. Dotted names such as `{{ input.query }}` now read nested values, so pass `{ input: { query: "hello" } }` instead of a flat `{ "input.query": "hello" }` key. Sections, inverted sections, and comments now render, a value that contains `{{...}}` is no longer rendered as a template, and partials render as empty strings. `{{{ name }}}` now inserts the value instead of staying literal text. A template reads only plain data: a class instance renders as its string, and getters and methods are never run. When a top-level variable that the template reads is missing from `variables`, including a flat dotted key or stray braces such as `{{"a": 1}}`, or a section is unclosed, `toSDK` throws `PromptTemplateFormatError` instead of leaving the tag in the text.
+
+### Patch Changes
+
+- 9d85306: Keep per-criterion annotations and the `DECISION` kind for decision-model evaluators in experiments. The helpers that recognise phoenix-evals evaluators assumed `kind === "LLM"`, so a `ClassificationEvaluator` backed by a decision model (which now reports `kind: "DECISION"`) was not recognised: a multi-criteria evaluator collapsed to a single annotation holding only the last criterion's answer, and the annotation was mislabelled. The criteria guard and the phoenix-evals LLM-evaluator guard now accept both `"LLM"` and `"DECISION"`, and the adapted evaluator carries the evaluator's own kind instead of hardcoding `"LLM"`, so each criterion is recorded under its own name with the correct annotator kind.
+- 8f2f03f: Add `OPENROUTER` to the built-in model provider enum in the generated REST API types. OpenRouter is now a first-class OpenAI-compatible provider, so the agent chat request body's provider selection accepts `"OPENROUTER"`.
+- 040ec91: Clarify how LLM evaluator outputs map to prompt tools in `createEvaluator` and `updateEvaluator`.
+- 0c17989: Document in the generated REST types that creating or patching an LLM evaluator needs a function tool named after each output config in its prompt version, and that a prompt without one is refused with 422.
+- 7b780dd: Add generated types for the experimental webhook events in the OpenAPI schema's `webhooks` section, such as `ProjectEvent`, `PromptVersionTagEvent` and `WebhookTestEvent`. Each event has `id`, `type`, `resource_type`, `action`, `timestamp`, an optional `actor` and `data`. `data` holds the object that changed under the key named by `resource_type`, using the same type as the matching REST API response, and references to its parents beside it.
+  
+  The `LocalUser` type no longer has a `password` field. The REST API never returned one, and now no response or webhook payload can carry a password.
+- Updated dependencies [52596b1]
+  - @arizeai/phoenix-otel@3.1.3
+
+## 8.2.1
+
+### Patch Changes
+
+- 88e17dc: Fix `getPrompt` returning null for a `{ promptId }` selector. It now fetches `GET /v1/prompts/{prompt_identifier}/latest` with the prompt id, as it already did for a name.
+- ad9ea5e: Add generated types for the `POST /v1/prompts/{prompt_identifier}/clone` REST route (`clonePrompt`), which clones a prompt and all of its versions.
+- ab46816: Remove the roadmap link from the README.
+- Updated dependencies [ab46816]
+  - @arizeai/phoenix-otel@3.1.2
+
+## 8.2.0
+
+### Minor Changes
+
+- 20e9aec: Add dataset evaluator bindings to the `evaluators` subpath: `createDatasetEvaluator`, `getDatasetEvaluators`, `getDatasetEvaluator`, `updateDatasetEvaluator`, `deleteDatasetEvaluator`, and `deleteDatasetEvaluators` (Phoenix server >= 23.0.0). Datasets are selected by `dataset`, `datasetId`, or `datasetName`. `createDatasetEvaluator` requires `evaluatorId` (an existing LLM, code, built-in, or decision evaluator) and `inputMapping`; an output config override holds at least one config, and a `null` on `updateDatasetEvaluator`'s patch restores inheritance from the shared definition. Decision bindings always inherit their output configs. LLM bindings accept only categorical overrides. Deleting a binding removes its dedicated evaluator trace project and the recorded evaluator traces stored there, while keeping the shared definition, prompt, and dataset. `deleteDatasetEvaluators` takes the dataset and sends the ids as repeated `dataset_evaluator_id` query parameters, atomically. `EvaluatorDefinition` and `EvaluatorType` now include the read-only built-in variant.
+- 20e9aec: Add an `evaluators` subpath for shared evaluator definitions over REST (Phoenix server >= 23.0.0): `getEvaluators` lists definitions with `type: "llm" | "code"`, `name`, and `limit`; `getEvaluator` reads one; `createEvaluator` creates an unbound definition discriminated by `type`, pinning an LLM evaluator to an existing prompt version with `prompt: { selector: { type: "version", prompt_version_id } }`; `updateEvaluator` takes a patch discriminated the same way and moves an LLM evaluator between prompt versions through the same `prompt.selector`; `deleteEvaluator` deletes an unbound LLM or code evaluator, keeping an LLM evaluator's prompt; `getCodeEvaluatorVersions` lists a code evaluator's history; `createCodeEvaluatorVersion` appends immutable code, optionally with the configuration it needs and an `expectedCurrentVersionId` guard, reporting `was_created`; and `getSandboxConfigs` lists the sandboxes code evaluators can run in. A failed request throws `HttpError` whose `problem` carries the server's `code`, a finer `reason` when it sends one, and recovery fields such as `existing_id` or `binding_counts`. The definition, patch, create, version, sandbox config, input mapping, and output configuration types are exported from the same subpath.
+- 20e9aec: Add project evaluator bindings to the `evaluators` subpath: `createProjectEvaluator`, `getProjectEvaluators`, `getProjectEvaluator`, `updateProjectEvaluator`, `deleteProjectEvaluator`, and `deleteProjectEvaluators` (Phoenix server >= 23.0.0). `createProjectEvaluator` requires `evaluatorId` (an existing LLM or code evaluator) and runs it on a project's incoming traces with a `SPAN`, `TRACE`, or `SESSION` target, a sampling rate, an optional filter written in that target's language, and a quiet-period delay for traces and sessions. Projects are selected by name or GlobalID. Deleting a binding removes its dedicated evaluator trace project and the recorded evaluator traces stored there, while keeping the shared definition, prompt, source project, and its original traces. `deleteProjectEvaluators` takes the project and sends the ids as repeated `project_evaluator_id` query parameters on the project's evaluator collection, atomically. `createProjectEvaluator` takes `tracingEnabled` (default on); with it off, evaluations write their annotations but no trace, which saves storage but leaves the binding's cost and evaluation time unmeasured. `updateProjectEvaluator` changes it with `tracing_enabled` in the patch.
+- 20e9aec: Add `customProviderId` to the `promptVersion()` builder so a prompt version can target a custom model provider configured in Phoenix (server >= 23.0.0). The value is sent as `custom_provider_id` alongside `modelProvider`, which still selects the invocation parameter format. Versions built without it are unchanged. `createPrompt` checks the server version before sending a version with `custom_provider_id`, since an older server would silently drop the field.
+
+### Patch Changes
+
+- 20e9aec: Update generated OpenAPI types with `409` conflict responses on `deleteProject`, `deleteProjectTraces`, `deleteDatasetById`, and `deleteExperiment`.
+- 20e9aec: Decision evaluator definitions describe their version as `decision: { decision_id, selector, resolved_decision_version_id }`, the same shape LLM evaluators use for `prompt`. `px evaluator list|get` shows a decision evaluator's version, or `latest (<id>)` when it runs the decision's newest version.
+
 ## 8.1.0
 
 ### Minor Changes

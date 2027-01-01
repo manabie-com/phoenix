@@ -12,7 +12,12 @@ import React, {
   useState,
 } from "react";
 import type { PreloadedQuery } from "react-relay";
-import { graphql, usePaginationFragment, usePreloadedQuery } from "react-relay";
+import {
+  graphql,
+  useFragment,
+  usePaginationFragment,
+  usePreloadedQuery,
+} from "react-relay";
 
 import {
   Empty,
@@ -30,6 +35,7 @@ import {
 } from "@phoenix/components";
 import type { AnnotationConfig } from "@phoenix/components/annotation";
 import { Truncate } from "@phoenix/components/core/utility/Truncate";
+import { DecisionAnswerList } from "@phoenix/components/decision/DecisionAnswerList";
 import {
   calculateAnnotationListHeight,
   calculateEstimatedRowHeight,
@@ -43,7 +49,12 @@ import {
   ExperimentRunCellAnnotationsList,
   useExperimentColors,
 } from "@phoenix/components/experiment";
+import {
+  getDecisionRunAnswers,
+  getDecisionTaskQuestions,
+} from "@phoenix/components/experiment/decisionRunOutput";
 import { ExperimentActionMenu } from "@phoenix/components/experiment/ExperimentActionMenu";
+import type { AnnotationScoreRange } from "@phoenix/components/experiment/experimentScoreUtils";
 import {
   CellTop,
   PaddedCell,
@@ -67,9 +78,15 @@ import { ExperimentComparePageQueriesCompareGridQuery } from "@phoenix/pages/exp
 import { ExperimentRunErrorContent } from "@phoenix/pages/experiment/ExperimentRunErrorContent";
 import type { SelectedTraceDetails } from "@phoenix/pages/experiment/TraceDetailsDrawer";
 import { TraceDetailsDrawer } from "@phoenix/pages/experiment/TraceDetailsDrawer";
-import { datasetEvaluatorsToAnnotationConfigs } from "@phoenix/utils/datasetEvaluatorUtils";
+import type { DecisionQuestionDraft } from "@phoenix/store/playground";
+import {
+  datasetEvaluatorsToAnnotationConfigs,
+  getAnnotationConfigsWithResults,
+} from "@phoenix/utils/datasetEvaluatorUtils";
 import { makeSafeColumnId } from "@phoenix/utils/tableUtils";
 
+import type { ExperimentComparePageQueriesCompareGridQuery as ExperimentComparePageQueriesCompareGridQueryType } from "./__generated__/ExperimentComparePageQueriesCompareGridQuery.graphql";
+import type { ExperimentCompareTable_annotationScoreRanges$key } from "./__generated__/ExperimentCompareTable_annotationScoreRanges.graphql";
 import type {
   ExperimentCompareTable_comparisons$data,
   ExperimentCompareTable_comparisons$key,
@@ -85,7 +102,7 @@ import { ExperimentRepetitionSelector } from "./ExperimentRepetitionSelector";
 import { ExperimentRunFilterConditionField } from "./ExperimentRunFilterConditionField";
 
 type ExampleCompareTableProps = {
-  queryRef: PreloadedQuery<ExperimentCompareTableQueryType>;
+  queryRef: PreloadedQuery<ExperimentComparePageQueriesCompareGridQueryType>;
   datasetId: string;
   /**
    * The compared experiments, base experiment first
@@ -184,10 +201,11 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
   );
   const { baseExperimentColor, getExperimentColor } = useExperimentColors();
 
-  const preloadedData = usePreloadedQuery<ExperimentCompareTableQueryType>(
-    ExperimentComparePageQueriesCompareGridQuery,
-    props.queryRef
-  );
+  const preloadedData =
+    usePreloadedQuery<ExperimentComparePageQueriesCompareGridQueryType>(
+      ExperimentComparePageQueriesCompareGridQuery,
+      props.queryRef
+    );
 
   const { data, loadNext, hasNext, isLoadingNext, refetch } =
     usePaginationFragment<
@@ -246,9 +264,10 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                         cost
                       }
                     }
-                    annotations {
+                    annotations(first: 50) {
                       edges {
                         annotation: node {
+                          ...decisionAnnotation_annotation @relay(mask: false)
                           id
                           name
                           score
@@ -271,7 +290,11 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
           dataset: node(id: $datasetId) {
             id
             ... on Dataset {
-              experiments(filterIds: $experimentIds, includeEphemeral: true) {
+              experiments(
+                first: 1000
+                filterIds: $experimentIds
+                includeEphemeral: true
+              ) {
                 edges {
                   experiment: node {
                     id
@@ -300,6 +323,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                       annotationName
                       meanScore
                     }
+                    ...decisionRunOutput_experiment
                   }
                 }
               }
@@ -340,6 +364,26 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
       `,
       preloadedData
     );
+  // A separate fragment, so paging and filtering do not rerun this
+  // dataset-wide aggregation
+  const scoreRangeData =
+    useFragment<ExperimentCompareTable_annotationScoreRanges$key>(
+      graphql`
+        fragment ExperimentCompareTable_annotationScoreRanges on Query
+        @argumentDefinitions(datasetId: { type: "ID!" }) {
+          dataset: node(id: $datasetId) {
+            ... on Dataset {
+              experimentAnnotationSummaries(includeEphemeral: true) {
+                annotationName
+                minScore
+                maxScore
+              }
+            }
+          }
+        }
+      `,
+      preloadedData
+    );
   const experimentInfoById = useMemo(() => {
     return (
       data.dataset?.experiments?.edges.reduce((acc, edge) => {
@@ -351,11 +395,45 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
     );
   }, [data]);
 
+  // Only show annotations with results in at least one compared experiment,
+  // so evaluators that never ran on them don't add empty rows.
   const annotationConfigs = useMemo(() => {
     const evaluators =
       data.dataset?.datasetEvaluators?.edges.map((edge) => edge.node) ?? [];
-    return datasetEvaluatorsToAnnotationConfigs(evaluators);
+    return getAnnotationConfigsWithResults({
+      annotationConfigs: datasetEvaluatorsToAnnotationConfigs(evaluators),
+      annotationNames:
+        data.dataset?.experiments?.edges.flatMap((edge) =>
+          edge.experiment.annotationSummaries.map(
+            (summary) => summary.annotationName
+          )
+        ) ?? [],
+    });
   }, [data]);
+
+  const annotationScoreRangesByName = useMemo(
+    () =>
+      Object.fromEntries(
+        (scoreRangeData.dataset?.experimentAnnotationSummaries ?? []).map(
+          ({ annotationName, minScore, maxScore }) => [
+            annotationName,
+            { minScore, maxScore },
+          ]
+        )
+      ),
+    [scoreRangeData]
+  );
+
+  const decisionQuestionsByExperimentId = useMemo(
+    () =>
+      new Map(
+        data.dataset?.experiments?.edges.map((edge) => [
+          edge.experiment.id,
+          getDecisionTaskQuestions(edge.experiment),
+        ]) ?? []
+      ),
+    [data]
+  );
 
   const baseExperiment = experimentInfoById[baseExperimentId];
 
@@ -390,22 +468,11 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
     [tableData]
   );
 
-  // Calculate the max annotation count across all repeated run groups for consistent row heights
-  const maxAnnotationCount = useMemo(() => {
-    let max = 0;
-    for (const row of tableData) {
-      for (const group of Object.values(row.repeatedRunGroupsByExperimentId)) {
-        const count = group.annotationSummaries.length;
-        if (count > max) max = count;
-      }
-    }
-    return max;
-  }, [tableData]);
-
-  // Calculate cell content height to account for annotation list
+  // Every run cell lists each annotation config (as a result or a placeholder),
+  // so the config count sets a consistent annotation list height
   const cellContentHeight =
     CELL_PRIMARY_CONTENT_HEIGHT +
-    calculateAnnotationListHeight(maxAnnotationCount);
+    calculateAnnotationListHeight(annotationConfigs.length);
 
   const baseColumns: ColumnDef<TableRow>[] = useMemo(() => {
     return [
@@ -523,6 +590,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                 baseAnnotationSummaries={
                   deltaBaseExperiment?.annotationSummaries ?? undefined
                 }
+                annotationScoreRangesByName={annotationScoreRangesByName}
               />
             </Flex>
           );
@@ -556,6 +624,10 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
               onOpenExample={() => openExampleFromTable(row.original.id)}
               annotationSummaries={annotationSummaries}
               annotationConfigs={annotationConfigs}
+              annotationScoreRangesByName={annotationScoreRangesByName}
+              decisionQuestions={
+                decisionQuestionsByExperimentId.get(experimentId) ?? null
+              }
               height={CELL_PRIMARY_CONTENT_HEIGHT}
             />
           );
@@ -564,11 +636,13 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
     );
   }, [
     annotationConfigs,
+    annotationScoreRangesByName,
     areDeltasVisible,
     baseExperiment,
     baseExperimentId,
     baseExperimentColor,
     compareExperimentIds,
+    decisionQuestionsByExperimentId,
     experimentInfoById,
     getExperimentColor,
     openExampleFromTable,
@@ -767,7 +841,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                 selectedRowId={selectedExampleId}
                 onRowClick={openExampleFromTable}
                 estimatedRowHeight={calculateEstimatedRowHeight(
-                  maxAnnotationCount
+                  annotationConfigs.length
                 )}
               />
             ) : (
@@ -777,7 +851,7 @@ export function ExperimentCompareTable(props: ExampleCompareTableProps) {
                 selectedRowId={selectedExampleId}
                 onRowClick={openExampleFromTable}
                 estimatedRowHeight={calculateEstimatedRowHeight(
-                  maxAnnotationCount
+                  annotationConfigs.length
                 )}
               />
             )}
@@ -935,6 +1009,12 @@ export function ExperimentRunOutput(
     onOpenTraceDetails: (details: SelectedTraceDetails) => void;
     annotationSummaries: readonly AnnotationSummary[];
     annotationConfigs: readonly AnnotationConfig[];
+    /** Each annotation's score range across the dataset's experiments */
+    annotationScoreRangesByName?: Readonly<
+      Record<string, AnnotationScoreRange>
+    >;
+    /** The experiment's decision questions, or null for other tasks. */
+    decisionQuestions: readonly DecisionQuestionDraft[] | null;
     height: number;
     /**
      * The base experiment's run group for the same example, to show deltas
@@ -953,11 +1033,17 @@ export function ExperimentRunOutput(
     annotationConfigs,
     repetitionNumber,
     baseRepeatedRunGroup,
+    decisionQuestions,
+    annotationScoreRangesByName,
   } = props;
 
   if (error) {
     return <RunError error={error} height={height} />;
   }
+  const decisionAnswers = getDecisionRunAnswers({
+    questions: decisionQuestions,
+    output,
+  });
   const annotationsList = annotations?.edges.length
     ? annotations.edges.map((edge) => edge.annotation)
     : [];
@@ -971,7 +1057,11 @@ export function ExperimentRunOutput(
     <Flex direction="column" height="100%" justifyContent="space-between">
       <ExpandableContent height={height}>
         <div css={outputContentCSS}>
-          <ExperimentOutputContent value={output} />
+          {decisionAnswers ? (
+            <DecisionAnswerList answers={decisionAnswers} />
+          ) : (
+            <ExperimentOutputContent value={output} />
+          )}
         </div>
       </ExpandableContent>
       <ExperimentRunCellAnnotationsList
@@ -982,6 +1072,7 @@ export function ExperimentRunOutput(
         showDeltas={baseRepeatedRunGroup !== undefined}
         baseAnnotations={baseAnnotationsList}
         baseAnnotationSummaries={baseRepeatedRunGroup?.annotationSummaries}
+        annotationScoreRangesByName={annotationScoreRangesByName}
         onTraceClick={({ traceId, projectId, annotationName }) => {
           onOpenTraceDetails({
             traceId,
@@ -1015,6 +1106,8 @@ function ExperimentRunOutputCell({
   onOpenExample,
   annotationSummaries,
   annotationConfigs,
+  annotationScoreRangesByName,
+  decisionQuestions,
   height,
 }: {
   experimentRepetitionCount: number;
@@ -1029,6 +1122,8 @@ function ExperimentRunOutputCell({
   onOpenExample: () => void;
   annotationSummaries: readonly AnnotationSummary[];
   annotationConfigs: readonly AnnotationConfig[];
+  annotationScoreRangesByName: Readonly<Record<string, AnnotationScoreRange>>;
+  decisionQuestions: readonly DecisionQuestionDraft[] | null;
   height: number;
 }) {
   const [selectedRepetitionNumber, setSelectedRepetitionNumber] = useState(1);
@@ -1124,6 +1219,8 @@ function ExperimentRunOutputCell({
           onOpenTraceDetails={onOpenTraceDetails}
           annotationSummaries={annotationSummaries}
           annotationConfigs={annotationConfigs}
+          annotationScoreRangesByName={annotationScoreRangesByName}
+          decisionQuestions={decisionQuestions}
           height={height}
           baseRepeatedRunGroup={baseRepeatedRunGroup}
         />

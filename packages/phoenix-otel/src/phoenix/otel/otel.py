@@ -164,13 +164,24 @@ def register(
 
     # Handle API key by adding to headers
     if api_key:
-        if headers is None:
-            headers = {}
+        if not headers:
+            # Seed from the environment so the synthesized authorization header
+            # does not suppress PHOENIX_CLIENT_HEADERS in the exporter, which
+            # only reads them when no headers are passed. parse_env_headers
+            # already lowercases names, so the lowercasing here is only a
+            # defensive guard against an env authorization header shadowing
+            # the explicit api_key.
+            headers = {
+                key.lower(): value for key, value in (get_env_client_headers() or {}).items()
+            }
         else:
             headers = headers.copy()  # Don't modify the original dict
         headers["authorization"] = f"Bearer {api_key}"
 
-    tracer_provider = TracerProvider(protocol=protocol, **tracer_provider_kwargs)
+    if endpoint is None and headers:
+        warn_if_using_file_endpoint_with_credentials(credential_source="explicit arguments")
+
+    tracer_provider = TracerProvider(endpoint=endpoint, protocol=protocol, **tracer_provider_kwargs)
     span_processor: SpanProcessor
     if batch:
         span_processor = BatchSpanProcessor(endpoint=endpoint, headers=headers, protocol=protocol)
@@ -494,10 +505,21 @@ class BatchSpanProcessor(_BatchSpanProcessor):
         endpoint: Optional[str] = None,
         headers: Optional[Dict[str, str]] = None,
         protocol: Optional[Literal["http/protobuf", "grpc"]] = None,
-    ):
+        *,
+        max_queue_size: Optional[int] = None,
+        schedule_delay_millis: Optional[float] = None,
+        max_export_batch_size: Optional[int] = None,
+        export_timeout_millis: Optional[float] = None,
+    ) -> None:
         if span_exporter is None:
             span_exporter = _default_exporter(endpoint, protocol, headers)
-        super().__init__(span_exporter)
+        super().__init__(
+            span_exporter,
+            max_queue_size=max_queue_size,
+            schedule_delay_millis=schedule_delay_millis,
+            max_export_batch_size=max_export_batch_size,
+            export_timeout_millis=export_timeout_millis,
+        )
 
 
 class HTTPSpanExporter(_HTTPSpanExporter):
@@ -796,6 +818,8 @@ def _default_exporter(
     protocol: Optional[Literal["http/protobuf", "grpc"]],
     headers: Optional[Dict[str, str]] = None,
 ) -> SpanExporter:
+    if endpoint is None and headers:
+        warn_if_using_file_endpoint_with_credentials(credential_source="explicit arguments")
     inferred = _infer_protocol(endpoint, OTLPTransportProtocol(protocol))
     use_http = inferred == OTLPTransportProtocol.HTTP_PROTOBUF
     _, url = _normalized_endpoint(endpoint, use_http=use_http)

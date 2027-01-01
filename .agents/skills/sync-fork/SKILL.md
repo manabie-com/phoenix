@@ -223,8 +223,8 @@ When the sync is done and there is new fork work to write, put it in fork-owned 
 - media inside a playground message → `src/phoenix/server/api/helpers/message_media.py`;
 - the shared GraphQL media selection and its readers →
   `app/src/utils/mediaContentPartFragment.ts`;
-- playground media state and controls → `app/src/pages/playground/playgroundMedia.ts`,
-  `app/src/pages/playground/media/`;
+- playground media state and controls → `js/app/src/components/playground/playgroundMedia.ts`,
+  `js/app/src/components/playground/media/`;
 - prompt and trace rendering → `app/src/components/prompt/media/`,
   `app/src/pages/trace/span/media/`;
 - leave only a one-to-three-line call in the upstream file.

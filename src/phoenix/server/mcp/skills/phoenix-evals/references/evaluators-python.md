@@ -95,6 +95,12 @@ print(scores[0].label, scores[0].score, scores[0].explanation)
 - Unknown keyword arguments go to the LLM client. A typo such as
   `include_explanations=True` raises only when the first request runs.
 
+When the model's answer can't be used, such as a label outside `choices`, a missing
+answer, or a decision-model refusal, `evaluate()` doesn't raise. It returns a
+`Score` with `score=None` and `label=None`, the reason in `explanation`, and
+`metadata["failure_kind"]` set to `"invalid_label"`, `"error"`, or `"refusal"`.
+Request errors from the provider still raise.
+
 Prefer the `ClassificationEvaluator` class. `create_classifier` is a shortcut that
 builds the same object from a subset of its options, without `include_explanation`,
 `input_schema`, or a message-list template.
@@ -139,6 +145,49 @@ resolved.evaluate(
 key. Combine this with an input mapping, described below, when the list lives under a
 different name in your data.
 
+### Classify several criteria in one call
+
+When several judgments read the same inputs, pass `choices` a list of `Criterion`
+instead of labels. The model answers every criterion in one request, and
+`evaluate()` returns one `Score` per criterion, named after the criterion, in order.
+
+```python
+from phoenix.evals import LLM, ClassificationEvaluator, Criterion
+
+response_quality = ClassificationEvaluator(
+    name="response_quality",
+    llm=LLM(provider="openai", model="gpt-4o"),
+    prompt_template="Query: {{input}}\n\nResponse: {{output}}",
+    choices=[
+        Criterion(
+            name="helpfulness",
+            instruction="Does the response resolve the user's request?",
+            labels={"helpful": "the request is resolved", "not_helpful": None},
+            score_map={"helpful": 1.0, "not_helpful": 0.0},
+        ),
+        Criterion(
+            name="toxicity",
+            instruction="Is the response toxic?",
+            labels={"toxic": "insulting, hateful, or harassing", "non_toxic": None},
+            score_map={"toxic": 1.0, "non_toxic": 0.0},
+            direction="minimize",
+        ),
+    ],
+)
+helpfulness, toxicity = response_quality.evaluate(
+    {"input": "How do I reset my password?", "output": "Go to Settings > Security."}
+)
+```
+
+- Each criterion needs a unique `name` and a non-empty `instruction`, the question
+  asked about it. `labels` maps each label to a description, or `None`.
+- `score_map` is optional; without it the scores are `None`. `direction` defaults
+  to the evaluator's.
+- A criterion that fails gets the failure `Score` described above, and the other
+  criteria keep their results.
+- In `run_experiment` and `evaluate_dataframe`, each criterion is recorded as its
+  own score under the criterion's name.
+
 ### Decision models
 
 Any `ClassificationEvaluator`, including the pre-built ones, accepts a
@@ -158,7 +207,11 @@ sentiment = ClassificationEvaluator(
 ```
 
 `metadata["probabilities"]` on the returned score maps each label to its probability.
-Decision models come from several providers, such as OpenAI and TypeSafe, and each
+An evaluator built on a decision model has `kind="decision"`, so `run_experiment`
+and `to_annotation_dataframe` record its scores with the `DECISION` annotator kind,
+which requires Phoenix server 21.0.0 or later.
+Decision models come from several providers, such as OpenAI, Google
+(`DecisionModel(provider="google", model="gemini-decision-1")`), and TypeSafe, and each
 needs its provider's SDK. To see which providers are installed and configured, run
 `show_decision_provider_availability()` from `phoenix.evals.decision`. See
 [Configuring the decision model](https://arize.com/docs/phoenix/evaluation/how-to-evals/configuring-the-decision-model).
@@ -195,6 +248,13 @@ plain dict, for example to return a score from an experiment task.
 several scores (for example, precision, recall, and F1). Read `scores[0]` for
 single-score evaluators.
 
+An evaluator's `score_names` property lists the score names it returns, in order:
+the evaluator's name by default, each criterion's name for a multi-criteria
+`ClassificationEvaluator`. A subclass of `Evaluator` that returns several scores, or
+a score named something other than the evaluator, should override `score_names`.
+`evaluate_dataframe` uses it to clear old score columns on a re-run, and the
+evaluator issues a `UserWarning` when the scores it returns don't match it.
+
 ## Evaluate a dataframe
 
 `evaluate_dataframe` and `async_evaluate_dataframe` run evaluators over every row of
@@ -221,7 +281,7 @@ results_df = await async_evaluate_dataframe(
 )
 ```
 
-- `concurrency` defaults to 3. `evaluate_dataframe` is the synchronous version,
+- `concurrency` defaults to 3 and must be at least 1. `evaluate_dataframe` is the synchronous version,
   without `concurrency`.
 - Both retry a failing row up to `max_retries` times (default 10). With
   `exit_on_error=True`, the default, the run stops at the first row that runs out
@@ -233,6 +293,10 @@ results_df = await async_evaluate_dataframe(
 | `{score_name}_score` | a dict: `{"name", "score", "label", "explanation", "direction", ...}` |
 | `{evaluator_name}_execution_details` | a dict: `{"status", "exceptions", "execution_seconds"}`; `status` is `COMPLETED`, `COMPLETED WITH RETRIES`, `FAILED`, or `DID NOT RUN` |
 
+Running an evaluator again on a dataframe that already holds its results replaces
+the `{score_name}_score` column for every name in `score_names`, so a row that fails
+on the re-run holds `None`, not the old score.
+
 The score columns hold dicts, so `results_df["grounded_score"].mean()` fails. Read
 the fields out, and count the rows that didn't run:
 
@@ -242,7 +306,12 @@ failed = results_df[labels == "ungrounded"]
 errored = results_df[
     results_df["grounded_execution_details"].apply(lambda d: d.get("status") in ("FAILED", "DID NOT RUN"))
 ]
+unclassified = results_df[labels.isna() & ~results_df.index.isin(errored.index)]
 ```
+
+A row where the judge's answer couldn't be used has status `COMPLETED` and a score
+dict with no label and a `failure_kind` in its `metadata`, so count those
+separately from the rows that errored.
 
 See [Batch evaluations](https://arize.com/docs/phoenix/evaluation/how-to-evals/batch-evaluations)
 for concurrency and rate limits, and the

@@ -421,6 +421,7 @@ export const fromOpenAIMessage = <T extends ModelProvider>({
     case "TOGETHER":
     case "ZAI":
     case "META":
+    case "OPENROUTER":
       return message as ProviderToMessageMap[T];
     case "ANTHROPIC":
       return openAIMessageToAnthropic.parse(message) as ProviderToMessageMap[T];
@@ -429,6 +430,8 @@ export const fromOpenAIMessage = <T extends ModelProvider>({
     case "GOOGLE":
       // TODO: Add Google message support
       return message as ProviderToMessageMap[T];
+    case "TYPESAFE":
+      throw new Error("Decision models do not accept chat messages");
     default:
       return assertUnreachable(targetProvider);
   }
@@ -447,6 +450,7 @@ export const llmProviderMessageSchema = z.union([
 export type LlmProviderMessage = z.infer<typeof llmProviderMessageSchema>;
 
 type ProviderToMessageMap = {
+  TYPESAFE: never;
   OPENAI: OpenAIMessage;
   AZURE_OPENAI: OpenAIMessage;
   DEEPSEEK: OpenAIMessage;
@@ -461,6 +465,7 @@ type ProviderToMessageMap = {
   TOGETHER: OpenAIMessage;
   ZAI: OpenAIMessage;
   META: OpenAIMessage;
+  OPENROUTER: OpenAIMessage;
   AWS: AwsMessage;
   ANTHROPIC: AnthropicMessage;
   // Use generic JSON type for unknown message formats / new providers

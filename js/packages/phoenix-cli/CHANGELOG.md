@@ -1,5 +1,55 @@
 # @arizeai/phoenix-cli
 
+## 1.29.0
+
+### Minor Changes
+
+- b366d79: `px profile edit` now opens the editor with every supported profile field, set to `null` when the profile doesn't set it, and prints what each field is for before opening the editor. A profile made with a bare `px profile create <name>` no longer opens as `{}`. Fields left `null` are unset on save. OAuth tokens from `px auth login` are no longer shown in the editor and are kept on save, including tokens another `px` process refreshed while the editor was open. Changing or unsetting the profile's endpoint removes the tokens.
+
+### Patch Changes
+
+- 52596b1: Raise the `ai` dependency floor to 7.1.7.
+- 8f2f03f: Accept `OPENROUTER` for `pxi --provider`, so PXI can chat through OpenRouter.
+- 040ec91: Clarify that `px trace get` requires the full trace ID.
+- 5314b78: Fix `px trace get` dropping spans that fall on later pages. The command stopped paging as soon as a page contained a matching span, so a trace whose spans crossed a page boundary came back incomplete. It now filters on the server by trace ID and pages until the cursor is exhausted. `px trace get` no longer accepts a partial trace ID: pass the full trace ID.
+- Updated dependencies [9d85306]
+- Updated dependencies [8f2f03f]
+- Updated dependencies [040ec91]
+- Updated dependencies [0c17989]
+- Updated dependencies [9e6eb96]
+- Updated dependencies [7b780dd]
+  - @arizeai/phoenix-client@8.3.0
+
+## 1.28.1
+
+### Patch Changes
+
+- c4c0d62: Pass `first` in the `px api graphql` help examples and README. List fields such as `projects` and `datasets` in the Phoenix GraphQL API now require `first`, at most 1000, and page forward only with `after`.
+- Updated dependencies [88e17dc]
+- Updated dependencies [ad9ea5e]
+- Updated dependencies [ab46816]
+  - @arizeai/phoenix-client@8.2.1
+
+## 1.28.0
+
+### Minor Changes
+
+- 20e9aec: Add `px dataset evaluator list|get|create|update|delete` for managing the evaluators bound to a dataset (Phoenix server >= 23.0.0). `create` requires `--evaluator-id` (an existing LLM, code, or built-in evaluator definition; find one with `px evaluator list`) and `--input-mapping`; there is no inline `--evaluator` or `--evaluator-file`. `update` changes only the flags given and can drop a binding's overrides with `--inherit-description` and `--inherit-output-configs`. `delete` accepts several IDs at once behind `--dataset` and remains gated behind `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES`. It removes each binding's dedicated evaluator trace project and its recorded evaluator traces while keeping the shared definition, prompt, and dataset; there is no `--delete-prompt`. Its `--format` controls how a refusal is rendered. `px evaluator list --type builtin` lists the read-only built-in definitions this layer's dataset bindings can now reference.
+- 20e9aec: Add `px decision list|get|delete` for saved decisions. `list` shows decisions newest first, filters by `--name` (substring, any case) and a repeatable `--label` that takes a label's name or ID, and caps results with `--limit`. `get <decision-identifier>` shows the latest version, the version a `--tag` points to, or a specific `--version`, which must belong to the named decision; `--tag` and `--version` are mutually exclusive. The pretty output shows the state template, each question with its criteria, choices, or levels, the variables a call must supply, the model, and the version's number and tags. `delete` removes a decision with its versions, tags, and labels behind the deletes gate. A decision an evaluator runs is refused, and in `raw`/`json` mode the refusal on stderr carries `problem_code: conflict` and `problem_reason: referenced_by_evaluator`.
+- 20e9aec: Add `px evaluator list|get|create|update|delete`, `px evaluator version list|create`, and `px sandbox-config list` for shared evaluator definitions (Phoenix server >= 23.0.0). `list` filters by `--type llm|code` and `--name` and caps results with `--limit`. `create --type llm|code` makes a definition that nothing binds yet: an LLM evaluator pins an existing prompt version with `--prompt-version-id`, a code evaluator is created with its first version, and `--if-not-exists` prints the evaluator already holding a taken name instead of failing. `update` takes only the field flags to change, clears fields with `--clear-description` and `--clear-sandbox-config`, moves an LLM evaluator between prompt versions with `--prompt-version-id`, and rejects flags that belong to the other kind before calling the server. `delete` removes an unbound LLM or code evaluator behind the deletes gate, keeping an LLM evaluator's prompt. `version create` appends immutable code from `--file` or `--source-code`, can apply the sandbox, input mapping, outputs, or description the new code needs in the same request, and refuses to race another deploy with `--expected-current-version`. Every command checks the server version before calling it and validates `--format`; a refusal on stderr in `raw`/`json` mode carries `status`, `problem_code`, a finer `problem_reason` when the server sends one, and the full `problem` body.
+- 20e9aec: Add `px project evaluator list|get|create|update|delete` for managing the evaluators that run on a project's incoming traces (Phoenix server >= 23.0.0). `create` requires `--evaluator-id` (an existing LLM or code evaluator; find one with `px evaluator list`) plus the evaluation target and sampling rate, with optional filter, `--disabled`, input mapping, and evaluation delay -- there is no inline evaluator. `update` pauses or retunes a binding with only the flags you pass and can fall back to the definition's input mapping or the server's default delay with `--inherit-input-mapping` and `--default-evaluation-delay`. `delete` accepts several IDs behind `--project` and remains gated behind `PHOENIX_CLI_DANGEROUSLY_ENABLE_DELETES`. It removes each binding's dedicated evaluator trace project and its recorded evaluator traces while keeping the shared definition, prompt, source project, and its original traces; there is no `--delete-prompt`. Its `--format` controls how a refusal is rendered. `create` and `update` take `--tracing` / `--no-tracing` to choose whether each evaluation writes a trace (on by default), and the pretty output shows a tracing column.
+
+### Patch Changes
+
+- 20e9aec: Decision evaluator definitions describe their version as `decision: { decision_id, selector, resolved_decision_version_id }`, the same shape LLM evaluators use for `prompt`. `px evaluator list|get` shows a decision evaluator's version, or `latest (<id>)` when it runs the decision's newest version.
+- Updated dependencies [20e9aec]
+- Updated dependencies [20e9aec]
+- Updated dependencies [20e9aec]
+- Updated dependencies [20e9aec]
+- Updated dependencies [20e9aec]
+- Updated dependencies [20e9aec]
+  - @arizeai/phoenix-client@8.2.0
+
 ## 1.27.0
 
 ### Minor Changes

@@ -9,10 +9,20 @@ Phoenix has a curated icon set in `js/app/src/components/core/icon/Icons.tsx`. U
 | Account / user profile | `Icons.Person` | A user's identity, account details, or profile settings. |
 | API key | `Icons.Key` | Personal or system credentials used for programmatic access. |
 | Authorized application / OAuth grant | `Icons.Link2` | An application connected to a user's Phoenix account through OAuth. |
+| Database | `Icons.Database` | The database Phoenix stores its data in. |
+| Data retention | `Icons.Clock` | How long traces are kept. |
 | Project | `Icons.Grid` | Phoenix projects (the namespace concept). |
 | Trace | `Icons.Trace` | A single trace. |
-| Span | `Icons.Workflow` | A single span. The Lucide-style workflow glyph (two connected nodes) reads as a step in a workflow, which matches how spans relate. |
+| Span | `Icons.Span` | A single span, or the span count. |
 | Span filter | `Icons.Funnel` | A validated span filter expression. |
+| Input | `Icons.Input` | The arrow points toward the dot to show data entering a task. |
+| Output | `Icons.Output` | The arrow points away from the dot to show data leaving a task. |
+| Grounding / retrieval evaluation | `Icons.ScanSearch` | Evaluations that check whether a response is supported by retrieved context. |
+| Agent evaluation | `Icons.Agent` | Evaluations of agent behavior, tool use, and task completion. |
+| Response-quality evaluation | `Icons.BadgeCheck` | Evaluations of response correctness, relevance, and overall quality. |
+| Safety / security evaluation | `Icons.SafetySecurity` | Evaluations that detect harmful, insecure, or sensitive behavior. |
+| User-experience evaluation | `Icons.Smile` | Evaluations of tone, clarity, and the user experience. |
+| Custom evaluator | `Icons.SquarePen` | Evaluators created by a user rather than supplied as gallery templates. |
 | Source / citation | `Icons.Book` | Source documents surfaced from RAG / search. |
 | Document (generic) | `Icons.FileText` | Text-bearing documents (PDF, txt, md). |
 | File (generic / unknown) | `Icons.File` | Default file fallback when the media type is not specifically handled. |
@@ -35,8 +45,11 @@ Phoenix has a curated icon set in `js/app/src/components/core/icon/Icons.tsx`. U
 | MCP (Model Context Protocol) | `McpSVG` (from `@phoenix/components/project/IntegrationIcons`) | The official MCP mark (filled, evenodd). Used for the MCP settings tab and anything referencing the built-in `/mcp` endpoint. |
 | Model | `Icons.Cube` | Lucide box glyph (cube). Used for the Models settings tab and anything representing a model as an entity. Prefer this over `LLMOutput` for the model noun. |
 | Note | `Icons.MessageCircle` | Notes left on a span or session (annotations named `note`). Use `Icons.MessageCirclePlus` for the affordance that adds one. |
+| Optimization direction | `Icons.ArrowUp` / `Icons.ArrowDown` / `Icons.Minus` | Use the up arrow for maximize, down arrow for minimize, and minus for neutral. |
 | User preferences | `Icons.Options` | User-selectable theme, timezone, and code presentation preferences. |
 | Custom AI provider | `Icons.Sparkle` | Used for custom provider configuration and its empty state. |
+| Duplicate a playground task | `Icons.CopyPlus` | Lucide copy-plus glyph for the playground's **Add task** button and each task's duplicate button, both of which copy an existing task into a new one. Distinct from `Icons.Duplicate`, which is the copy-to-clipboard glyph. |
+| Duplicate a decision task as an LLM prompt | `Icons.MessageSquarePlus` | Lucide message-square-plus glyph for the button beside a decision task's duplicate button that adds a chat task asking the same questions. The plus matches `CopyPlus`; the bubble says the copy is a chat prompt. |
 | PXI ask tool | `Icons.MessagesSquare` | Tool calls that pause for an answer from the user. |
 | PXI command tool | `Icons.Console` | Shell or command execution. |
 | PXI configuration tool | `Icons.Options` | Tools that configure an existing playground or evaluator workflow. |
@@ -70,6 +83,6 @@ Phoenix has a curated icon set in `js/app/src/components/core/icon/Icons.tsx`. U
 - **Lucide style** — `fill="none"`, `stroke="currentColor"`, explicit `width="20" height="20"`. When porting a Lucide SVG:
   - Convert kebab-case attributes to camelCase (`stroke-width` → `strokeWidth`, etc.).
   - Set `fill="none"` on the root **and** on each child shape — JSX/React rendering does not always honor inheritance the same way as raw SVG.
-  - Match the `GitBranch` / `Workflow` shape exactly so future Lucide additions stay consistent.
+  - Match the `GitBranch` shape exactly so future Lucide additions stay consistent.
 
-Export the icon under its bare noun (e.g. `Grid`, `Workflow`). Add a `<Name>Filled` variant only when a filled counterpart coexists with the default glyph (e.g. `Info` / `InfoFilled`). After adding, update the table in this file in the same change.
+Export the icon under its bare noun (e.g. `Grid`, `Span`). Add a `<Name>Filled` variant only when a filled counterpart coexists with the default glyph (e.g. `Info` / `InfoFilled`). After adding, update the table in this file in the same change.

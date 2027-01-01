@@ -1,5 +1,4 @@
 
-
 ## ObjectStorage
 
 ObjectStorage class for interacting with object storage services.
@@ -35,7 +34,8 @@ new ObjectStorage(config: ObjectStorageConfig): ObjectStorage;
 upload(
    path: string,
    organizationId: string,
-   archiveBasePath: string
+   archiveBasePath: string,
+   dockerignorePath?: string
 ): Promise<string>;
 ```
 
@@ -46,6 +46,8 @@ Upload a file or directory to object storage.
 - `path` _string_ - The path to the file or directory to upload.
 - `organizationId` _string_ - The organization ID to use for the upload.
 - `archiveBasePath` _string_ - The base path to use for the archive.
+- `dockerignorePath?` _string_ - The `.dockerignore` of the build context the path belongs to.
+    Entries it excludes are neither uploaded nor hashed.
 
 
 **Returns**:
@@ -53,7 +55,6 @@ Upload a file or directory to object storage.
 - `Promise<string>` - The hash of the uploaded file or directory.
 
 ***
-
 
 ## ObjectStorageConfig
 

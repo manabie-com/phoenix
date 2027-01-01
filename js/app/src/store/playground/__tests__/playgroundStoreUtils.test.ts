@@ -15,7 +15,7 @@ type ToolCallConversionTestTuple<T extends ModelProvider> = [
 ];
 
 type ToolCallConversionTestMap = {
-  [P in ModelProvider]: ToolCallConversionTestTuple<P>[];
+  [P in Exclude<ModelProvider, "TYPESAFE">]: ToolCallConversionTestTuple<P>[];
 };
 
 describe("convertMessageToolCallsToProvider", () => {
@@ -263,6 +263,14 @@ describe("convertMessageToolCallsToProvider", () => {
       [
         "return tools as they are for meta",
         "META",
+        [{ test: "test" }],
+        [{ test: "test" }],
+      ],
+    ],
+    OPENROUTER: [
+      [
+        "return tools as they are for openrouter",
+        "OPENROUTER",
         [{ test: "test" }],
         [{ test: "test" }],
       ],
